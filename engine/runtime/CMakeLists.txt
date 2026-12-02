@@ -10,6 +10,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(FetchContent)
 include(CTest)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 # SDL3 3.4.18 — immutable official release archive, verified by SHA-256.
 set(SDL_SHARED OFF CACHE BOOL "Build SDL3 as a shared library" FORCE)
@@ -100,13 +101,73 @@ target_link_libraries(VeyraRuntimeCore PRIVATE nlohmann_json::nlohmann_json)
 target_include_directories(VeyraRuntimeCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_features(VeyraRuntimeCore PUBLIC cxx_std_20)
 
+set(VEYRA_RUNTIME_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+set(VEYRA_RUNTIME_SHADER_DIR "${VEYRA_RUNTIME_GENERATED_DIR}/shaders")
+set(VEYRA_RUNTIME_SHADER_HEADER "${VEYRA_RUNTIME_GENERATED_DIR}/veyra_embedded_shaders.h")
+set(VEYRA_VERTEX_SHADER_BIN "${VEYRA_RUNTIME_SHADER_DIR}/vs_draw.bin")
+set(VEYRA_FRAGMENT_SHADER_BIN "${VEYRA_RUNTIME_SHADER_DIR}/fs_draw.bin")
+
+add_custom_command(
+    OUTPUT "${VEYRA_VERTEX_SHADER_BIN}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${VEYRA_RUNTIME_SHADER_DIR}"
+    COMMAND $<TARGET_FILE:shaderc>
+        -f "${CMAKE_CURRENT_SOURCE_DIR}/shaders/vs_draw.sc"
+        -o "${VEYRA_VERTEX_SHADER_BIN}"
+        --type vertex
+        --platform windows
+        --profile s_5_0
+        --varyingdef "${CMAKE_CURRENT_SOURCE_DIR}/shaders/varying.def.sc"
+        -i "${BGFX_DIR}/src"
+    DEPENDS shaderc
+        "${CMAKE_CURRENT_SOURCE_DIR}/shaders/vs_draw.sc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/shaders/varying.def.sc"
+    VERBATIM
+    COMMENT "Compiling Veyra Direct3D 11 vertex shader"
+)
+
+add_custom_command(
+    OUTPUT "${VEYRA_FRAGMENT_SHADER_BIN}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${VEYRA_RUNTIME_SHADER_DIR}"
+    COMMAND $<TARGET_FILE:shaderc>
+        -f "${CMAKE_CURRENT_SOURCE_DIR}/shaders/fs_draw.sc"
+        -o "${VEYRA_FRAGMENT_SHADER_BIN}"
+        --type fragment
+        --platform windows
+        --profile s_5_0
+        --varyingdef "${CMAKE_CURRENT_SOURCE_DIR}/shaders/varying.def.sc"
+        -i "${BGFX_DIR}/src"
+    DEPENDS shaderc
+        "${CMAKE_CURRENT_SOURCE_DIR}/shaders/fs_draw.sc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/shaders/varying.def.sc"
+    VERBATIM
+    COMMENT "Compiling Veyra Direct3D 11 fragment shader"
+)
+
+add_custom_command(
+    OUTPUT "${VEYRA_RUNTIME_SHADER_HEADER}"
+    COMMAND ${Python3_EXECUTABLE}
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../scripts/embed-veyra-shaders.py"
+        --output "${VEYRA_RUNTIME_SHADER_HEADER}"
+        --vertex "${VEYRA_VERTEX_SHADER_BIN}"
+        --fragment "${VEYRA_FRAGMENT_SHADER_BIN}"
+    DEPENDS "${VEYRA_VERTEX_SHADER_BIN}"
+        "${VEYRA_FRAGMENT_SHADER_BIN}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../scripts/embed-veyra-shaders.py"
+    VERBATIM
+    COMMENT "Embedding Veyra runtime shader binaries"
+)
+
+add_custom_target(VeyraRuntimeShaders DEPENDS "${VEYRA_RUNTIME_SHADER_HEADER}")
+
 add_executable(VeyraRuntime
     src/main.cpp
     src/runtime_renderer.cpp
     src/runtime_renderer.h
-    src/embedded_shaders.h
+    "${VEYRA_RUNTIME_SHADER_HEADER}"
 )
-target_link_libraries(VeyraRuntime PRIVATE VeyraRuntimeCore SDL3::SDL3-static bgfx)
+add_dependencies(VeyraRuntime VeyraRuntimeShaders)
+target_include_directories(VeyraRuntime PRIVATE "${VEYRA_RUNTIME_GENERATED_DIR}")
+target_link_libraries(VeyraRuntime PRIVATE VeyraRuntimeCore SDL3::SDL3-static bgfx windowscodecs ole32)
 target_compile_features(VeyraRuntime PRIVATE cxx_std_20)
 
 function(veyra_enable_warnings target_name)
