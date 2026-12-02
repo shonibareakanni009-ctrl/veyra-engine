@@ -341,6 +341,7 @@ bool RuntimeRenderer::initialize(SDL_Window* window, const SceneGeometry& geomet
     }
 
     bgfx::setViewName(SceneView, "Veyra 2D Scene");
+    bgfx::setViewMode(SceneView, bgfx::ViewMode::Sequential);
     bgfx::setViewClear(SceneView, BGFX_CLEAR_COLOR, ClearColor, 1.0F, 0U);
     bgfx::setViewRect(SceneView, 0U, 0U,
                       static_cast<std::uint16_t>(std::min(width, 65535)),
