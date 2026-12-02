@@ -49,6 +49,7 @@
 #include <QVBoxLayout>
 #include <QWidget>
 #include <array>
+#include <utility>
 
 namespace Veyra
 {
