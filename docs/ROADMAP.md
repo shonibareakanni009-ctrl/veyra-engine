@@ -1,7 +1,7 @@
 # Veyra Engine — Roadmap
 
-**Last updated:** 2026-11-09  
-**Status:** Phase 1 Verified. Phase 2 — Runtime, installation, and update foundation — is CURRENT.
+**Last updated:** 2026-12-02  
+**Status:** Phase 1 Verified. Phase 2 — Runtime, installation, and update foundation — is CURRENT (implementation advanced; several owner acceptance gates still open).
 
 ## Guiding rule
 
@@ -33,7 +33,7 @@ Do not move to the next milestone until the current milestone has working code, 
 | 1.6 | Protect unsaved edits on new/open/close | Verified | Manual smoke test |
 | 1.7 | Reliable Windows x64 application folder packaging | Verified | Green CI packaging |
 | 1.8 | Manual editor smoke test | **Passed** | Akanni executed 2026-11-03 |
-| 1.9 | Runtime loads editor-authored scenes | Moved to Phase 2 | Not started |
+| 1.9 | Runtime loads editor-authored scenes | Moved to Phase 2 | Implemented in Phase 2; owner visual/runtime acceptance still open |
 
 ### Phase 1 exit criteria — Met
 
@@ -47,16 +47,19 @@ Do not move to the next milestone until the current milestone has working code, 
 
 Phase 2 delivers the first native run path and establishes a dependable way to install and maintain Veyra. Runtime work is the critical path; installer/updater architecture and automation are planned in parallel. The first supported distribution target is Windows x64. Other targets must be added only after their build and packaging paths are validated.
 
+**Current honest snapshot (2026-12-02):**  
+Runtime base, geometry, bgfx renderer, Editor Run/Stop, installer prototype, and local updater verification are implemented with Windows CI evidence. Owner-side visual acceptance for renderer and Run/Stop is still open. Offline updater apply/extract/rollback has started (Phase 1 foundation only) and is not complete. Full end-to-end acceptance has not passed. See `docs/PROGRESS.md` for the live tracker.
+
 ### 2A — Runtime vertical slice
 
 | ID | Work item | Acceptance evidence |
 |---|---|---|
-| 2A.1 | Add a separate runtime executable/target | Runtime builds independently of the Qt editor |
-| 2A.2 | Implement SDL3 window and application lifecycle | Window opens, handles close/events, and shuts down cleanly |
-| 2A.3 | Load a project and editor-authored .vscene | Valid scene loads; invalid input produces actionable errors |
-| 2A.4 | Initialize the selected rendering backend and render a first object | Known test scene renders correctly on the validated desktop target |
-| 2A.5 | Add basic input handling | Keyboard input is processed through the platform abstraction |
-| 2A.6 | Add editor Run/Stop workflow | Editor launches the project runtime, reports launch failure, and can stop it safely |
+| 2A.1 | Add a separate runtime executable/target | Runtime builds independently of the Qt editor — **done in CI** |
+| 2A.2 | Implement SDL3 window and application lifecycle | Window opens, handles close/events, and shuts down cleanly — **owner confirmed 2026-11-09** |
+| 2A.3 | Load a project and editor-authored .vscene | Valid scene loads; invalid input produces actionable errors — **CI tests passed** |
+| 2A.4 | Initialize the selected rendering backend and render a first object | Known test scene renders correctly on the validated desktop target — **implementation + CI passed; owner visual acceptance pending** |
+| 2A.5 | Add basic input handling | Keyboard input is processed through the platform abstraction — Escape/close confirmed; broader input still limited |
+| 2A.6 | Add editor Run/Stop workflow | Editor launches the project runtime, reports launch failure, and can stop it safely — **implementation + CI passed; owner manual acceptance pending** |
 
 **First runtime vertical slice:** Open project → Load .vscene → Create window → Render one object → Process input → Close cleanly.
 
@@ -65,22 +68,22 @@ Phase 2 delivers the first native run path and establishes a dependable way to i
 | ID | Work item | Acceptance evidence |
 |---|---|---|
 | 2B.1 | Define installation layout and version identity | Documented locations for editor, runtime, updater, shared dependencies, and user data |
-| 2B.2 | Evaluate and select Windows installer technology | Decision recorded with licensing, maintenance, upgrade, and uninstall trade-offs |
-| 2B.3 | Build a Windows x64 installer | Clean-machine installation launches editor and runtime |
-| 2B.4 | Implement install/upgrade/uninstall behavior | Reinstall and upgrade are repeatable; uninstall does not silently delete user projects |
-| 2B.5 | Separate application files from user data | Engine updates do not overwrite projects, settings, or user assets |
+| 2B.2 | Evaluate and select Windows installer technology | Inno Setup selected for the Windows x64 prototype |
+| 2B.3 | Build a Windows x64 installer | CI produces installer artifact; **owner clean-machine GUI acceptance pending** |
+| 2B.4 | Implement install/upgrade/uninstall behavior | Silent install/uninstall CI smoke tests passed; repair/upgrade owner checks still open |
+| 2B.5 | Separate application files from user data | External user-data marker preservation tested in CI |
 
 ### 2C — Updater and release foundation
 
 | ID | Work item | Acceptance evidence |
 |---|---|---|
-| 2C.1 | Define version manifest and release channels | Stable/beta/developer channel metadata has a documented schema |
-| 2C.2 | Automate release packaging with GitHub Actions | Tagged release produces versioned Windows x64 packages and release notes |
-| 2C.3 | Verify update metadata and package integrity | Invalid, altered, or untrusted packages are rejected before installation |
-| 2C.4 | Implement update check, download, and staging | Updater detects compatible updates and stages them without replacing live files |
-| 2C.5 | Apply updates through a separate helper process | Application closes cleanly before files are replaced |
-| 2C.6 | Implement failure recovery/rollback | Interrupted or failed update restores the previous working version |
-| 2C.7 | Add user-visible update controls | User can check, review, defer, and apply updates; release channel is visible |
+| 2C.1 | Define version manifest and release channels | Local manifest schema exists; schema v2 inventory added 2026-12-02 |
+| 2C.2 | Automate release packaging with GitHub Actions | Installer/runtime packaging workflows exist; tagged public release process not complete |
+| 2C.3 | Verify update metadata and package integrity | Local Ed25519 + SHA-256 verification implemented and tested |
+| 2C.4 | Implement update check, download, and staging | Local staging exists; remote download not implemented |
+| 2C.5 | Apply updates through a separate helper process | **Not implemented** — Phase 1 apply engine foundation started 2026-12-02 |
+| 2C.6 | Implement failure recovery/rollback | **Not implemented** |
+| 2C.7 | Add user-visible update controls | **Not implemented** |
 
 ### 2D — End-to-end verification
 
@@ -89,6 +92,8 @@ Phase 2 delivers the first native run path and establishes a dependable way to i
 - Test corrupted package, invalid manifest, interrupted download, insufficient permissions, and failed replacement.
 - Verify projects, assets, and user settings survive upgrades and remain after uninstall unless the user explicitly chooses to remove them.
 - Record test environment, package version, results, and known limitations.
+
+**Status:** Not passed.
 
 ### Phase 2 exit criteria
 
