@@ -111,8 +111,8 @@ Phase 2 implementation is advanced. Phase 2 is not complete until the open accep
 - Scope clarification: runtime sprites are intentionally unsupported in the current geometry-only renderer. This is a known limitation and a later asset-rendering milestone, not a regression in the primitive renderer.
 - Priority decision: fix the resize bug before marking direct manipulation accepted; then address dock/panel usability and recent asset management. Color editing and runtime sprite rendering remain separate feature tasks so they can be designed and tested without blocking the current Phase 2 updater foundation.
 - GitHub work items:
-- #undefined [Fix resize-handle coordinate-space mismatch in the 2D viewport](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/4)
-- #undefined [Improve editor dock layout and add a View > Panels visibility menu](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/5)
-- #undefined [Add a toggleable Recent Uploads panel and safe sprite asset deletion](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/6)
-- #undefined [Add per-object color editing and persist colors in scene files](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/7)
-- #undefined [Implement native runtime texture rendering for imported sprite objects](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/8)
+- #4 [Fix resize-handle coordinate-space mismatch in the 2D viewport](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/4)
+- #5 [Improve editor dock layout and add a View > Panels visibility menu](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/5)
+- #6 [Add a toggleable Recent Uploads panel and safe sprite asset deletion](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/6)
+- #7 [Add per-object color editing and persist colors in scene files](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/7)
+- #8 [Implement native runtime texture rendering for imported sprite objects](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/8)
