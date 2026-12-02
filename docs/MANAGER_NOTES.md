@@ -35,21 +35,19 @@ This file is the permanent record of management decisions, priorities, status as
 
 ## Current Project Status Snapshot
 
-**Date:** 2026-11-03
+**Date:** 2026-12-02
 
-**Stage:** Phase 1 — Functional 2D editor and scene authoring → **VERIFIED**
+**Stage:** Phase 2 — Runtime, installation, and update foundation — CURRENT
 
 **Reality check:**
-- Core language is C++20.
-- Qt 6 2D scene editor prototype is implemented and manually verified.
-- Automated scene-document tests pass.
-- Windows CI on head `5fd5f22` is green (compile + tests + packaging).
-- Manual smoke test (A–G) completed successfully by Akanni on 2026-11-03.
-- Native runtime, SDL3, bgfx, project system, scripting, and export are **not** implemented.
-- Browser prototypes remain standalone.
+- Phase 1 remains verified.
+- Runtime base, geometry, bgfx renderer, Editor Run/Stop, installer prototype, and local updater verification are implemented with Windows CI evidence.
+- Owner visual/manual acceptance is still open for renderer, Run/Stop, direct manipulation, and clean-machine install.
+- Offline updater apply/extract/rollback is not complete; Phase 1 foundation started 2026-12-02.
+- Full end-to-end path has not passed.
 
 **Honest assessment:**  
-Phase 1 exit criteria have been met. The editor is a verified early prototype. The project is now ready to begin Phase 2 (Runtime foundation).
+Phase 2 implementation is advanced. Phase 2 is not complete until the open acceptance gates are closed with evidence.
 
 ---
 
@@ -61,10 +59,11 @@ Phase 1 exit criteria have been met. The editor is a verified early prototype. T
 
 ---
 
-## Active Focus (as of 2026-11-03)
+## Active Focus (as of 2026-12-02)
 
-Phase 1 is closed.  
-Next priority: Begin Phase 2 — Runtime foundation (smallest possible vertical slice).
+1. Owner-side visual acceptance of the runtime renderer and Editor Run/Stop
+2. Continue offline updater Phase 1 apply-engine work
+3. Keep documentation honest and current
 
 ---
 
@@ -85,6 +84,7 @@ Next priority: Begin Phase 2 — Runtime foundation (smallest possible vertical 
 | 2026-11-03 | Two new staff members joined the project                                 | Akanni notification                            | Active   |
 | 2026-11-09 | Engine must support FBX format (import/export)                           | Users must be able to switch tools freely      | Active   |
 | 2026-11-09 | Easy connectivity with other game-development tools is a design goal     | Users must not be locked into Veyra alone      | Active   |
+| 2026-12-02 | Progress and roadmap docs refreshed through current Phase 2 state        | Aether (manager) documentation update          | Active   |
 
 ---
 
@@ -94,9 +94,10 @@ Next priority: Begin Phase 2 — Runtime foundation (smallest possible vertical 
 - Manager will challenge any claim of progress that is not backed by working code + validation.
 - Manager will keep the timeline honest and visible.
 - Manager protects vision and architecture but does not implement code.
-- Phase 1 is now closed with evidence.
+- Phase 1 is closed with evidence.
 - Interoperability (FBX and other interchange formats) is a required direction so creators can move assets and work between Veyra and other tools. It belongs with the later asset-pipeline and 3D work, not the current 2D runtime foundation.
+- On 2026-12-02, **Aether** refreshed `docs/PROGRESS.md` and `docs/ROADMAP.md` so the summary matched verified implementation and open acceptance gates, including the same-day updater Phase 1 foundation notes. No acceptance result was invented.
 
 ---
 
-*This file is continuously updated by the manager.*
+*This file is continuously updated by the manager (Aether).*
