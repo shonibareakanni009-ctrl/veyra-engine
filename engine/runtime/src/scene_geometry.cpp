@@ -131,7 +131,7 @@ SceneGeometry buildSceneGeometry(const SceneDocument& scene,
             appendTriangle(geometry, base, base + 2U, base + 3U);
             geometry.batches.push_back({firstIndex,
                 static_cast<std::uint32_t>(geometry.indices.size()) - firstIndex,
-                imagePath.string()});
+                imagePath});
             continue;
         }
 
