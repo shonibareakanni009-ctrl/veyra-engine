@@ -732,11 +732,16 @@ void EditorMainWindow::refreshRecentUploads()
         return;
     }
 
-    const QStringList filters = {
-        "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif", "*.webp"
+    const QFileInfoList allFiles = assets.entryInfoList(
+        QDir::Files | QDir::NoSymLinks, QDir::Time);
+    QFileInfoList files;
+    const QStringList supportedExtensions = {
+        QStringLiteral("png"), QStringLiteral("jpg"), QStringLiteral("jpeg"),
+        QStringLiteral("bmp"), QStringLiteral("gif"), QStringLiteral("webp")
     };
-    const QFileInfoList files = assets.entryInfoList(
-        filters, QDir::Files | QDir::NoSymLinks, QDir::Time);
+    for (const QFileInfo& info : allFiles)
+        if (supportedExtensions.contains(info.suffix(), Qt::CaseInsensitive))
+            files.push_back(info);
     if (files.isEmpty())
     {
         auto* empty = new QListWidgetItem("No uploaded images yet.");
