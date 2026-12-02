@@ -1,6 +1,7 @@
 # Veyra Engine — Progress Tracker
 
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-02  
+**Updated by:** Aether (manager)
 
 This tracker separates implementation, automated verification, and owner-side manual acceptance. A green build is not treated as a visual or end-to-end GUI test.
 
@@ -131,3 +132,8 @@ This tracker separates implementation, automated verification, and owner-side ma
 - Windows Updater Build #15: [run 46922396195](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46922396195) — pending at the time of this entry.
 - Windows Installer Build #60: [run 46922395789](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46922395789) — pending at the time of this entry.
 - No claim of updater apply functionality is made at this checkpoint; this is the manifest/dependency foundation for Phase 1.
+
+## 2026-12-02 documentation refresh
+
+- **Aether** refreshed the overall status summary in this file and the Phase 2 snapshot in `docs/ROADMAP.md` so headers and tables matched verified implementation and open acceptance gates through 2026-12-02.
+- No new acceptance results were claimed. Pending CI and owner visual checks remain marked pending.
