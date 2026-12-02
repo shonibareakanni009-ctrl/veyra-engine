@@ -82,7 +82,7 @@ Json makeSignedManifest(const std::filesystem::path& package,
         throw std::runtime_error(error);
 
     Json manifest = {
-        {"schemaVersion", 1},
+        {"schemaVersion", 2},
         {"product", "veyra-engine"},
         {"version", "0.2.1"},
         {"channel", "stable"},
@@ -91,10 +91,15 @@ Json makeSignedManifest(const std::filesystem::path& package,
         {"minimumUpdaterVersion", "0.1.0"},
         {"releaseNotesUrl", "https://example.invalid/releases/0.2.1"},
         {"package", {
-            {"url", "https://example.invalid/releases/VeyraEngine-0.2.1.exe"},
+            {"url", "https://example.invalid/releases/VeyraEngine-0.2.1.zip"},
             {"sizeBytes", size},
             {"sha256", Veyra::Updater::toHex(hash)}
         }},
+        {"files", Json::array({
+            Json{{"path", "editor/VeyraEditor.exe"},
+                 {"sizeBytes", size},
+                 {"sha256", Veyra::Updater::toHex(hash)}}
+        })},
         {"signature", {
             {"algorithm", "Ed25519"},
             {"keyId", "test-release-key"},
