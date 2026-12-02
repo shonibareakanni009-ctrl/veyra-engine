@@ -7,9 +7,10 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#include <wincodec.h>
-#include <wrl/client.h>
 
+#include <bimg/bimg.h>
+#include <bx/allocator.h>
+#include <bx/error.h>
 #include "runtime_renderer.h"
 
 #include <SDL3/SDL.h>
@@ -20,6 +21,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <limits>
 #include <string>
 #include <unordered_map>
@@ -33,7 +36,8 @@ namespace
 constexpr bgfx::ViewId SceneView = 0;
 constexpr std::uint32_t ClearColor = 0x20222AFFU;
 constexpr std::uint32_t MaximumImagePixels = 64U * 1024U * 1024U;
-constexpr UINT MaximumImageDimension = 16384U;
+constexpr std::uintmax_t MaximumImageFileBytes = 64U * 1024U * 1024U;
+constexpr std::uint32_t MaximumImageDimension = 16384U;
 
 struct GpuVertex
 {
@@ -43,23 +47,6 @@ struct GpuVertex
     std::uint32_t color;
     float u;
     float v;
-};
-
-struct ComApartment
-{
-    HRESULT result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    bool ownsInitialization = SUCCEEDED(result);
-
-    ~ComApartment()
-    {
-        if (ownsInitialization)
-            CoUninitialize();
-    }
-
-    bool available() const
-    {
-        return SUCCEEDED(result) || result == RPC_E_CHANGED_MODE;
-    }
 };
 
 bgfx::VertexLayout makeVertexLayout()
@@ -92,89 +79,75 @@ bool decodeImage(const std::filesystem::path& imagePath,
                  std::uint16_t& height,
                  std::string& error)
 {
-    using Microsoft::WRL::ComPtr;
-
-    ComApartment apartment;
-    if (!apartment.available())
+    std::error_code fileError;
+    const std::uintmax_t fileSize = std::filesystem::file_size(imagePath, fileError);
+    if (fileError || fileSize == 0U || fileSize > MaximumImageFileBytes ||
+        fileSize > std::numeric_limits<std::uint32_t>::max())
     {
-        error = "Windows Imaging Component could not initialize COM for image decoding.";
-        return false;
-    }
-
-    ComPtr<IWICImagingFactory> factory;
-    HRESULT result = CoCreateInstance(CLSID_WICImagingFactory, nullptr,
-        CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
-    if (FAILED(result))
-    {
-        error = "Could not create the Windows Imaging Component factory.";
-        return false;
-    }
-
-    ComPtr<IWICBitmapDecoder> decoder;
-    result = factory->CreateDecoderFromFilename(imagePath.c_str(), nullptr, GENERIC_READ,
-        WICDecodeMetadataCacheOnLoad, &decoder);
-    if (FAILED(result))
-    {
-        error = "The sprite image format is not supported or the image cannot be opened: " +
+        error = "Sprite image is missing, empty, or larger than the 64 MiB file limit: " +
                 imagePath.string();
         return false;
     }
 
-    ComPtr<IWICBitmapFrameDecode> frame;
-    result = decoder->GetFrame(0U, &frame);
-    if (FAILED(result))
+    std::ifstream file(imagePath, std::ios::binary);
+    if (!file)
     {
-        error = "Could not read the first frame of sprite image: " + imagePath.string();
+        error = "Could not open sprite image: " + imagePath.string();
+        return false;
+    }
+    const std::string encoded((std::istreambuf_iterator<char>(file)),
+                              std::istreambuf_iterator<char>());
+    if (!file.good() && !file.eof())
+    {
+        error = "Could not read sprite image: " + imagePath.string();
         return false;
     }
 
-    UINT sourceWidth = 0U;
-    UINT sourceHeight = 0U;
-    result = frame->GetSize(&sourceWidth, &sourceHeight);
-    if (FAILED(result) || sourceWidth == 0U || sourceHeight == 0U ||
-        sourceWidth > MaximumImageDimension || sourceHeight > MaximumImageDimension ||
-        static_cast<std::uint64_t>(sourceWidth) * sourceHeight > MaximumImagePixels)
+    bx::DefaultAllocator allocator;
+    bx::Error decodeError;
+    bimg::ImageContainer* decoded = bimg::imageParse(
+        &allocator, encoded.data(), static_cast<std::uint32_t>(encoded.size()),
+        bimg::TextureFormat::RGBA8, &decodeError);
+    if (decoded == nullptr)
     {
-        error = "Sprite dimensions exceed the runtime safety limits: " + imagePath.string();
+        error = "The sprite image format is unsupported or the image is invalid: " +
+                imagePath.string();
         return false;
     }
 
-    ComPtr<IWICFormatConverter> converter;
-    result = factory->CreateFormatConverter(&converter);
-    if (FAILED(result))
+    const auto releaseDecoded = [&decoded]()
     {
-        error = "Could not create a pixel-format converter for sprite: " + imagePath.string();
+        if (decoded != nullptr)
+        {
+            bimg::imageFree(decoded);
+            decoded = nullptr;
+        }
+    };
+
+    const std::uint64_t pixelCount =
+        static_cast<std::uint64_t>(decoded->m_width) * decoded->m_height;
+    const std::uint64_t expectedBytes = pixelCount * 4U;
+    if (decoded->m_width == 0U || decoded->m_height == 0U ||
+        decoded->m_width > MaximumImageDimension ||
+        decoded->m_height > MaximumImageDimension ||
+        pixelCount > MaximumImagePixels ||
+        decoded->m_depth != 0U || decoded->m_numLayers != 1U ||
+        decoded->m_cubeMap || decoded->m_format != bimg::TextureFormat::RGBA8 ||
+        decoded->m_data == nullptr || expectedBytes > decoded->m_size ||
+        decoded->m_width > std::numeric_limits<std::uint16_t>::max() ||
+        decoded->m_height > std::numeric_limits<std::uint16_t>::max())
+    {
+        releaseDecoded();
+        error = "Sprite dimensions or decoded texture layout exceed runtime safety limits: " +
+                imagePath.string();
         return false;
     }
 
-    result = converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppRGBA,
-        WICBitmapDitherTypeNone, nullptr, 0.0, WICBitmapPaletteTypeCustom);
-    if (FAILED(result))
-    {
-        error = "Could not convert sprite to 32-bit RGBA pixels: " + imagePath.string();
-        return false;
-    }
-
-    const std::uint64_t byteCount =
-        static_cast<std::uint64_t>(sourceWidth) * sourceHeight * 4U;
-    if (byteCount > std::numeric_limits<UINT>::max())
-    {
-        error = "Sprite image is too large for the runtime texture upload path.";
-        return false;
-    }
-
-    pixels.resize(static_cast<std::size_t>(byteCount));
-    const UINT stride = sourceWidth * 4U;
-    result = converter->CopyPixels(nullptr, stride, static_cast<UINT>(byteCount), pixels.data());
-    if (FAILED(result))
-    {
-        pixels.clear();
-        error = "Could not decode sprite pixels: " + imagePath.string();
-        return false;
-    }
-
-    width = static_cast<std::uint16_t>(sourceWidth);
-    height = static_cast<std::uint16_t>(sourceHeight);
+    pixels.resize(static_cast<std::size_t>(expectedBytes));
+    std::memcpy(pixels.data(), decoded->m_data, pixels.size());
+    width = static_cast<std::uint16_t>(decoded->m_width);
+    height = static_cast<std::uint16_t>(decoded->m_height);
+    releaseDecoded();
     error.clear();
     return true;
 }
