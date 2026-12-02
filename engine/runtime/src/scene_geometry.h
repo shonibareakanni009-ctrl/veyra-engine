@@ -27,7 +27,7 @@ struct SceneDrawBatch
     std::uint32_t firstIndex = 0;
     std::uint32_t indexCount = 0;
     // Empty for primitive geometry; otherwise an absolute validated image path.
-    std::string texturePath;
+    std::filesystem::path texturePath;
 };
 
 struct SceneGeometry
