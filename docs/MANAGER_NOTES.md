@@ -101,3 +101,18 @@ Phase 2 implementation is advanced. Phase 2 is not complete until the open accep
 ---
 
 *This file is continuously updated by the manager (Aether).*
+
+
+## 2026-12-02 owner feedback and new editor work items
+
+- Akanni completed a packaged editor/runtime test and reported that the current runtime works.
+- The viewport resize interaction failed owner testing. The before/after Inspector values and source-level coordinate-space bug are recorded in `docs/PROGRESS.md`; resize acceptance must remain open until fixed and retested.
+- New requested work: compact Inspector layout; dock Inspector to a side; provide independent show/hide controls for every editor panel; add a toggleable Recent Uploads panel; safely clean up unused imported sprite files; add per-object color editing and persistence; plan native runtime sprite texture rendering.
+- Scope clarification: runtime sprites are intentionally unsupported in the current geometry-only renderer. This is a known limitation and a later asset-rendering milestone, not a regression in the primitive renderer.
+- Priority decision: fix the resize bug before marking direct manipulation accepted; then address dock/panel usability and recent asset management. Color editing and runtime sprite rendering remain separate feature tasks so they can be designed and tested without blocking the current Phase 2 updater foundation.
+- GitHub work items:
+- #undefined [Fix resize-handle coordinate-space mismatch in the 2D viewport](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/4)
+- #undefined [Improve editor dock layout and add a View > Panels visibility menu](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/5)
+- #undefined [Add a toggleable Recent Uploads panel and safe sprite asset deletion](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/6)
+- #undefined [Add per-object color editing and persist colors in scene files](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/7)
+- #undefined [Implement native runtime texture rendering for imported sprite objects](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/8)
