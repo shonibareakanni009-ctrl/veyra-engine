@@ -68,7 +68,22 @@ void testValidScene()
         check(scene.objects()[0].assetPath == "Assets/hero.png", "relative asset path is preserved");
         check(scene.objects()[1].width == 100.0, "editor-compatible width default is applied");
         check(scene.objects()[1].visible, "visible defaults to true");
+        check(scene.objects()[1].fillColor.empty(), "legacy scenes default to automatic object colors");
     }
+}
+
+void testColorPropertyValidation()
+{
+    Veyra::Runtime::SceneDocument scene;
+    std::string error;
+    check(load(R"json({"format":"veyra-scene","formatVersion":1,"objects":[
+      {"id":"colored","name":"Colored","shape":"rectangle","fillColor":"#12aBcF"}
+    ]})json", scene, &error), "a valid hex fill color is accepted");
+    if (!scene.objects().empty())
+        check(scene.objects()[0].fillColor == "#12aBcF", "custom fill color is preserved");
+    check(!load(R"json({"format":"veyra-scene","formatVersion":1,"objects":[
+      {"id":"bad-color","name":"Bad","shape":"rectangle","fillColor":"red"}
+    ]})json", scene, &error), "non-hex fill colors are rejected");
 }
 
 void testInvalidDocuments()
@@ -135,6 +150,7 @@ int main()
 {
     testValidScene();
     testInvalidDocuments();
+    testColorPropertyValidation();
     testFailedLoadPreservesPreviousScene();
 
     if (failures != 0)
