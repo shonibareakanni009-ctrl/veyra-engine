@@ -12,11 +12,11 @@ This tracker separates implementation, automated verification, and owner-side ma
 | Shared engine layout | **Verified** — editor and runtime are separate subprojects under `engine/` |
 | Editor | Qt 6 editor; Windows Editor Build passes; prior manual editor smoke test passed |
 | Scene authoring | Rectangle, circle, triangle, and imported sprite authoring verified |
-| Direct manipulation | Eight selection handles for move/resize implemented (2026-11-28); owner visual acceptance still required |
-| Scene persistence | Versioned `.vscene` v1 loader/save validation in place |
+| Direct manipulation | Resize transform snapshot corrected on feature branch; Windows build and owner visual retest pending |
+| Scene persistence | Versioned `.vscene` v1 loader/save validation in place; optional per-object `fillColor` added compatibly on feature branch, tests pending CI |
 | Runtime base | Qt-free SDL3 runtime; owner confirmed window open and Escape/window-close exit on 2026-11-09 |
-| CPU scene geometry | Rectangle/circle/triangle mesh generation implemented; Windows Runtime Build #20 passed |
-| bgfx renderer | Implemented and corrected (2026-11-20); Windows Runtime/Installer builds passed; **owner visual acceptance still pending** |
+| CPU scene geometry | Rectangle/circle/triangle meshes plus validated sprite quads and texture batches added on feature branch; Windows CI pending |
+| bgfx renderer | Existing primitive renderer passed earlier CI; feature branch adds per-object color and bimg-decoded sprite texture batches; new Windows CI and visual acceptance pending |
 | Editor Run/Stop | F5 / Shift+F5, QProcess launch, owned-process stop, output dock implemented; Windows Editor Build passed; **owner manual acceptance still pending** |
 | Branding | Canonical Veyra icon (SVG → ICO) integrated into editor and installer workflows (2026-11-28) |
 | Installer | Inno Setup per-user prototype; silent install/uninstall and external-data preservation CI passed; updater included; owner clean-machine GUI acceptance still pending |
@@ -70,7 +70,7 @@ This tracker separates implementation, automated verification, and owner-side ma
 
 - Offline updater ZIP extract, transactional apply, and rollback (Phase 1 apply engine in progress; not complete).
 - Production updater HTTP download, release hosting, and key rotation.
-- Sprite texture rendering in the native runtime.
+- Animated sprite playback / sprite sheets (static first-frame image textures are being added on the feature branch; validation pending).
 - Project creation/opening/settings, export pipeline, physics, animation, audio, particles, scripting and Lua.
 - Linux, Android and engine-produced Web targets.
 
@@ -155,3 +155,15 @@ This tracker separates implementation, automated verification, and owner-side ma
 - #6 [Add a toggleable Recent Uploads panel and safe sprite asset deletion](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/6)
 - #7 [Add per-object color editing and persist colors in scene files](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/7)
 - #8 [Implement native runtime texture rendering for imported sprite objects](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/8)
+
+
+## 2026-12-02 owner issues implementation branch
+
+Feature branch: `fix/editor-assets-colors-runtime-sprites` (not merged into `main` yet).
+
+- Issue #4: `SceneViewport::mousePressEvent` now snapshots the selected object's starting screen transform into `m_resizeTransform` before calculating resize deltas. The original cause was confirmed from source: the drag path inverted an uninitialized/default transform. Windows build and owner retest remain pending.
+- Issue #5: Inspector uses a compact adaptive layout, supports all dock areas, and changes its form direction when moved to a side. View → Panels now exposes independent toggle actions for Scene Hierarchy, Inspector, Asset Browser, Recent Uploads, and Output. Window geometry and dock state are stored with QSettings.
+- Issue #6: added a Recent Uploads dock listing scene Assets images with previews and dimensions; refreshes after scene changes and imports. Sprite deletion now checks shared references and asks before removing an unused file. The panel's remove action is limited to canonical regular files inside the scene Assets directory.
+- Issue #7: added optional `fillColor` to the existing v1 scene record, preserving older files with an empty/default color. Editor Inspector color picker updates the viewport; runtime parser validates and preserves the hex color; runtime mesh vertices carry the selected color.
+- Issue #8: runtime geometry now creates UV-mapped sprite quads for canonical scene-local Assets files. Runtime renderer uses the pinned bimg decoder, a compiled texture-aware bgfx shader, per-image texture caching, and warning-only failure for unreadable images. Static image rendering is intended; animated GIF frame playback is not included.
+- Automated editor/runtime color and geometry tests were added or expanded. No build or visual acceptance result is claimed until GitHub Actions and owner testing complete.
