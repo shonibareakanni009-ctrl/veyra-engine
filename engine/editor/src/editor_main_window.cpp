@@ -497,7 +497,12 @@ bool EditorMainWindow::confirmDiscardChanges()
     const int choice = prompt.exec();
     if (choice == QMessageBox::Save)
         return saveScene();
-    return choice == QMessageBox::Discard;
+    if (choice == QMessageBox::Discard)
+    {
+        m_pendingAssetRemovals.clear();
+        return true;
+    }
+    return false;
 }
 
 void EditorMainWindow::newScene()
@@ -551,6 +556,7 @@ bool EditorMainWindow::saveScene()
         return false;
     }
 
+    applyPendingAssetRemovals();
     updateWindowTitle();
     statusBar()->showMessage("Scene saved.", 3000);
     return true;
@@ -570,6 +576,7 @@ bool EditorMainWindow::saveSceneAs()
         return false;
     }
 
+    applyPendingAssetRemovals();
     refreshRecentUploads();
     updateWindowTitle();
     statusBar()->showMessage("Scene saved.", 3000);
@@ -753,7 +760,15 @@ void EditorMainWindow::refreshRecentUploads()
         const QString label = QStringLiteral("%1\n%2 • %3 KB")
             .arg(info.fileName(), dimensions)
             .arg((info.size() + 1023) / 1024);
-        auto* item = new QListWidgetItem(icon, label);
+        bool pendingRemoval = false;
+        for (const PendingAssetRemoval& pending : m_pendingAssetRemovals)
+            if (pending.scenePath == QFileInfo(m_document->filePath()).absoluteFilePath() &&
+                pending.relativePath == QStringLiteral("Assets/") + info.fileName())
+                pendingRemoval = true;
+        const QString displayLabel = pendingRemoval
+            ? label + QStringLiteral("\nPending removal after Save")
+            : label;
+        auto* item = new QListWidgetItem(icon, displayLabel);
         item->setToolTip(info.absoluteFilePath());
         item->setData(Qt::UserRole, QStringLiteral("Assets/") + info.fileName());
         m_recentUploadsList->addItem(item);
@@ -779,6 +794,32 @@ void EditorMainWindow::removeRecentUpload(const QString& relativePath)
             "The selected file is not a regular file inside this scene's Assets folder.");
         return;
     }
+    if (m_document->isModified())
+    {
+        const auto answer = QMessageBox::question(this, "Save Scene Before Removing Asset",
+            "The scene has unsaved changes. Save them before deleting this unused file?",
+            QMessageBox::Save | QMessageBox::Cancel, QMessageBox::Save);
+        if (answer != QMessageBox::Save || !saveScene())
+            return;
+        if (!QFileInfo::exists(absolutePath))
+        {
+            statusBar()->showMessage("The image was already removed after the scene was saved.", 5000);
+            refreshRecentUploads();
+            return;
+        }
+        if (!resolveSceneAssetPath(relativePath, &absolutePath))
+            return;
+        for (const SceneObject& object : m_document->objects())
+        {
+            if (object.shape == QStringLiteral("sprite") && object.assetPath == relativePath)
+            {
+                QMessageBox::information(this, "Asset is still in use",
+                    "The saved scene still references this image. It cannot be removed.");
+                return;
+            }
+        }
+    }
+
     if (QMessageBox::question(this, "Remove Asset",
         QStringLiteral("Permanently remove %1 from this scene's Assets folder?")
             .arg(QFileInfo(absolutePath).fileName()),
@@ -793,6 +834,53 @@ void EditorMainWindow::removeRecentUpload(const QString& relativePath)
     }
     refreshRecentUploads();
     statusBar()->showMessage("Unused asset removed.", 4000);
+}
+
+void EditorMainWindow::applyPendingAssetRemovals()
+{
+    if (m_pendingAssetRemovals.isEmpty())
+        return;
+
+    const QString currentScenePath = m_document
+        ? QFileInfo(m_document->filePath()).absoluteFilePath()
+        : QString();
+    for (const PendingAssetRemoval& pending : std::as_const(m_pendingAssetRemovals))
+    {
+        if (pending.scenePath != currentScenePath)
+        {
+            statusBar()->showMessage(
+                "An unused image was kept because the scene was saved to a different path.", 6000);
+            continue;
+        }
+
+        bool stillReferenced = false;
+        for (const SceneObject& object : m_document->objects())
+        {
+            if (object.shape == QStringLiteral("sprite") &&
+                object.assetPath == pending.relativePath)
+            {
+                stillReferenced = true;
+                break;
+            }
+        }
+        if (stillReferenced)
+            continue;
+
+        QString currentAssetPath;
+        if (!resolveSceneAssetPath(pending.relativePath, &currentAssetPath))
+            continue;
+        if (QFileInfo(currentAssetPath).canonicalFilePath() !=
+            QFileInfo(pending.absolutePath).canonicalFilePath())
+            continue;
+
+        if (!QFile::remove(currentAssetPath))
+            QMessageBox::warning(this, "Could not remove sprite image",
+                QStringLiteral("The scene was saved, but this unused image could not be removed: %1")
+                    .arg(QFileInfo(currentAssetPath).fileName()));
+    }
+
+    m_pendingAssetRemovals.clear();
+    refreshRecentUploads();
 }
 
 void EditorMainWindow::deleteSelectedObject()
@@ -843,10 +931,13 @@ void EditorMainWindow::deleteSelectedObject()
     refreshHierarchy();
     refreshInspector();
 
-    if (removeAssetFile && !QFile::remove(absoluteAssetPath))
+    if (removeAssetFile)
     {
-        QMessageBox::warning(this, "Could not remove sprite image",
-            "The sprite object was deleted, but its copied image could not be removed from Assets.");
+        m_pendingAssetRemovals.push_back({
+            QFileInfo(m_document->filePath()).absoluteFilePath(),
+            assetPath,
+            absoluteAssetPath
+        });
     }
     refreshRecentUploads();
     updateWindowTitle();
