@@ -43,7 +43,7 @@ FetchContent_MakeAvailable(SDL3 nlohmann_json)
 # Compile the checked-in texture-aware shaders with the pinned bgfx shaderc tool.
 set(BGFX_BUILD_TOOLS ON CACHE BOOL "Build bgfx shader tools" FORCE)
 set(BGFX_BUILD_TOOLS_BIN2C OFF CACHE BOOL "Do not build standalone bin2c" FORCE)
-set(BGFX_BUILD_TOOLS_SHADER OFF CACHE BOOL "Do not build bgfx shaderc in normal runtime builds" FORCE)
+set(BGFX_BUILD_TOOLS_SHADER ON CACHE BOOL "Build bgfx shaderc for Veyra runtime shaders" FORCE)
 set(BGFX_BUILD_TOOLS_GEOMETRY OFF CACHE BOOL "Do not build geometry tools" FORCE)
 set(BGFX_BUILD_TOOLS_TEXTURE OFF CACHE BOOL "Do not build texture tools" FORCE)
 set(BGFX_BUILD_EXAMPLES OFF CACHE BOOL "Do not build bgfx examples" FORCE)
