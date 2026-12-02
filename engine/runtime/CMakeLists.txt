@@ -40,8 +40,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(SDL3 nlohmann_json)
 
 # bgfx.cmake — pinned to an immutable upstream commit with recursive submodules.
-# Use two precompiled DXBC shaders pinned from the same bgfx submodule revision.
-# This keeps normal Windows builds independent of the heavyweight shader-toolchain.
+# Compile the checked-in texture-aware shaders with the pinned bgfx shaderc tool.
 set(BGFX_BUILD_TOOLS OFF CACHE BOOL "Do not build bgfx tools in normal runtime builds" FORCE)
 set(BGFX_BUILD_TOOLS_BIN2C OFF CACHE BOOL "Do not build standalone bin2c" FORCE)
 set(BGFX_BUILD_TOOLS_SHADER OFF CACHE BOOL "Do not build bgfx shaderc in normal runtime builds" FORCE)
