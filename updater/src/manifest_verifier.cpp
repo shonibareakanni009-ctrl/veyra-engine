@@ -121,7 +121,7 @@ bool parseSha256(std::string_view value, std::array<std::uint8_t, 32>& output)
 bool isSafePayloadPath(const std::string& path)
 {
     if (path.empty() || path.size() > 240U || path.front() == '/' ||
-        path.find('\\\\') != std::string::npos || path.find(':') != std::string::npos)
+        path.find('\\') != std::string::npos || path.find(':') != std::string::npos)
         return false;
     if (path.rfind("editor/", 0U) != 0U && path.rfind("runtime/", 0U) != 0U)
         return false;
