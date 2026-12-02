@@ -21,6 +21,7 @@ struct SceneObject
     QString name;
     QString shape = QStringLiteral("rectangle");
     QString assetPath; // Project-relative image path for sprite objects.
+    QString fillColor; // Optional #RRGGBB fill; empty keeps the shape's default color.
     double x = 0.0;
     double y = 0.0;
     double width = 100.0;

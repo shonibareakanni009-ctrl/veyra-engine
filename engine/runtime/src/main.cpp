@@ -1,6 +1,6 @@
 /**
  * @file main.cpp
- * @brief Loads an editor-authored scene and renders its 2D primitives.
+ * @brief Loads an editor-authored scene and renders its 2D primitives and sprites.
  */
 #include "runtime_renderer.h"
 #include "scene_document.h"
@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <filesystem>
 #include <string>
+#include <system_error>
+#include <vector>
 
 namespace
 {
@@ -25,22 +27,34 @@ void printUsage(const char* executable)
 
 int runRuntime(const std::filesystem::path& scenePath)
 {
+    std::error_code pathError;
+    const std::filesystem::path absoluteScenePath =
+        std::filesystem::absolute(scenePath, pathError);
+    if (pathError)
+    {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Could not resolve scene path: %s",
+                     pathError.message().c_str());
+        return 2;
+    }
+
     Veyra::Runtime::SceneDocument scene;
     std::string error;
-    if (!Veyra::Runtime::SceneDocument::loadFromFile(scenePath, scene, &error))
+    if (!Veyra::Runtime::SceneDocument::loadFromFile(absoluteScenePath, scene, &error))
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Scene load failed: %s", error.c_str());
         return 2;
     }
 
     const Veyra::Runtime::SceneGeometry geometry =
-        Veyra::Runtime::buildSceneGeometry(scene);
+        Veyra::Runtime::buildSceneGeometry(scene, 32U, absoluteScenePath.parent_path());
     const auto spriteCount = static_cast<std::size_t>(std::count_if(
-        scene.objects().begin(), scene.objects().end(),
-        [](const Veyra::Runtime::SceneObject& object)
+        geometry.batches.begin(), geometry.batches.end(),
+        [](const Veyra::Runtime::SceneDrawBatch& batch)
         {
-            return object.visible && object.shape == "sprite";
+            return !batch.texturePath.empty();
         }));
+    for (const std::string& warning : geometry.warnings)
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "%s", warning.c_str());
 
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS))
     {
@@ -60,7 +74,8 @@ int runRuntime(const std::filesystem::path& scenePath)
     }
 
     Veyra::Runtime::RuntimeRenderer renderer;
-    if (!renderer.initialize(window, geometry, &error))
+    std::vector<std::string> rendererWarnings;
+    if (!renderer.initialize(window, geometry, &error, &rendererWarnings))
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Renderer initialization failed: %s", error.c_str());
         SDL_DestroyWindow(window);
@@ -68,11 +83,12 @@ int runRuntime(const std::filesystem::path& scenePath)
         return 5;
     }
 
-    SDL_Log("Loaded scene: %s", scenePath.string().c_str());
+    SDL_Log("Loaded scene: %s", absoluteScenePath.string().c_str());
     SDL_Log("Validated scene objects: %zu", scene.objects().size());
-    SDL_Log("Rendered primitive vertices: %zu", geometry.vertices.size());
-    if (spriteCount > 0U)
-        SDL_Log("Sprite textures are not supported yet; skipped visible sprites: %zu", spriteCount);
+    SDL_Log("Rendered scene geometry vertices: %zu", geometry.vertices.size());
+    SDL_Log("Sprite draw batches: %zu", spriteCount);
+    for (const std::string& warning : rendererWarnings)
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "%s", warning.c_str());
     SDL_Log("Runtime renderer initialized. Press Escape or close the window to exit.");
 
     bool running = true;

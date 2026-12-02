@@ -10,6 +10,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cmath>
+#include <cctype>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -64,6 +65,15 @@ bool readNumber(const Json& object, const char* key,
 
     output = found->get<double>();
     return std::isfinite(output);
+}
+
+bool isValidFillColor(const std::string& value)
+{
+    if (value.empty()) return true;
+    if (value.size() != 7U || value.front() != '#') return false;
+    for (std::size_t i = 1; i < value.size(); ++i)
+        if (!std::isxdigit(static_cast<unsigned char>(value[i]))) return false;
+    return true;
 }
 
 bool readBoolean(const Json& object, const char* key,
@@ -155,6 +165,7 @@ bool parseScene(const Json& root, std::vector<SceneObject>& parsedObjects, std::
             !readString(value, "name", "", object.name) ||
             !readString(value, "shape", "rectangle", object.shape) ||
             !readString(value, "assetPath", "", object.assetPath) ||
+            !readString(value, "fillColor", "", object.fillColor) ||
             !readNumber(value, "x", 0.0, object.x) ||
             !readNumber(value, "y", 0.0, object.y) ||
             !readNumber(value, "width", 100.0, object.width) ||
@@ -180,6 +191,7 @@ bool parseScene(const Json& root, std::vector<SceneObject>& parsedObjects, std::
 
         if (object.id.empty() || object.name.empty() ||
             !supportedShape || invalidTransform || spriteWithoutAsset ||
+            !isValidFillColor(object.fillColor) ||
             !isSafeAssetPath(object.assetPath))
         {
             return setError(error, "The scene contains an object with an invalid identity, shape, asset path, or transform.");

@@ -49,6 +49,8 @@ private:
     QTransform m_resizeTransform;
     double m_resizeStartWidth = 100.0;
     double m_resizeStartHeight = 100.0;
+    double m_resizeStartX = 0.0;
+    double m_resizeStartY = 0.0;
     int m_activeHandle = -1;
     std::function<void(const QString&)> m_selectionChanged;
     std::function<void()> m_objectChanged;

@@ -26,6 +26,7 @@ struct SceneObject
     std::string name;
     std::string shape = "rectangle";
     std::string assetPath;
+    std::string fillColor; // Optional #RRGGBB; empty uses the shape default.
     double x = 0.0;
     double y = 0.0;
     double width = 100.0;

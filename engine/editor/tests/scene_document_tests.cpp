@@ -18,6 +18,9 @@ private slots:
     void removingObjectMarksDocumentModified();
     void preservesCustomShapeAcrossSaveLoad();
     void preservesSpriteAssetPathAcrossSaveLoad();
+    void preservesObjectFillColorAcrossSaveLoad();
+    void acceptsLegacySceneWithoutFillColor();
+    void rejectsInvalidObjectFillColor();
     void rejectsUnsafeSpriteAssetPaths();
     void rejectsInvalidObjectDimensions();
     void rejectsDuplicateObjectIds();
@@ -188,6 +191,60 @@ void SceneDocumentTests::preservesSpriteAssetPathAcrossSaveLoad()
     QCOMPARE(restored->assetPath, QStringLiteral("Assets/player.png"));
 }
 
+
+void SceneDocumentTests::preservesObjectFillColorAcrossSaveLoad()
+{
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    Veyra::SceneDocument source;
+    Veyra::SceneObject& object = source.objects().first();
+    object.fillColor = QStringLiteral("#12ABef");
+    source.markModified();
+    const QString path = temporaryDirectory.filePath(QStringLiteral("colored.vscene"));
+    QString error;
+    QVERIFY2(source.save(path, &error), qPrintable(error));
+
+    Veyra::SceneDocument loaded;
+    QVERIFY2(loaded.load(path, &error), qPrintable(error));
+    QCOMPARE(loaded.objects().first().fillColor, QStringLiteral("#12ABef"));
+}
+
+void SceneDocumentTests::acceptsLegacySceneWithoutFillColor()
+{
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString path = temporaryDirectory.filePath(QStringLiteral("legacy.vscene"));
+    QFile legacy(path);
+    QVERIFY(legacy.open(QIODevice::WriteOnly));
+    const QByteArray contents =
+        R"({"format":"veyra-scene","formatVersion":1,"objects":[{"id":"old","name":"Old","shape":"rectangle"}]})";
+    QCOMPARE(legacy.write(contents), static_cast<qint64>(contents.size()));
+    legacy.close();
+
+    Veyra::SceneDocument document;
+    QString error;
+    QVERIFY2(document.load(path, &error), qPrintable(error));
+    QVERIFY(document.objects().first().fillColor.isEmpty());
+}
+
+void SceneDocumentTests::rejectsInvalidObjectFillColor()
+{
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString path = temporaryDirectory.filePath(QStringLiteral("invalid-color.vscene"));
+    QFile invalid(path);
+    QVERIFY(invalid.open(QIODevice::WriteOnly));
+    const QByteArray contents =
+        R"({"format":"veyra-scene","formatVersion":1,"objects":[{"id":"bad","name":"Bad","shape":"rectangle","fillColor":"red"}]})";
+    QCOMPARE(invalid.write(contents), static_cast<qint64>(contents.size()));
+    invalid.close();
+
+    Veyra::SceneDocument document;
+    QString error;
+    QVERIFY(!document.load(path, &error));
+    QVERIFY(!error.isEmpty());
+}
 
 void SceneDocumentTests::rejectsUnsafeSpriteAssetPaths()
 {

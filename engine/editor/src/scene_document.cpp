@@ -12,6 +12,7 @@
 #include <QFile>
 #include <QDir>
 #include <QFileInfo>
+#include <QColor>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonParseError>
@@ -83,6 +84,7 @@ QJsonObject SceneDocument::toJson() const
             {QStringLiteral("name"), object.name},
             {QStringLiteral("shape"), object.shape},
             {QStringLiteral("assetPath"), object.assetPath},
+            {QStringLiteral("fillColor"), object.fillColor},
             {QStringLiteral("x"), object.x},
             {QStringLiteral("y"), object.y},
             {QStringLiteral("width"), object.width},
@@ -165,6 +167,13 @@ bool SceneDocument::fromJson(const QJsonObject& root, QString* error)
         object.name = item.value(QStringLiteral("name")).toString();
         object.shape = item.value(QStringLiteral("shape")).toString(QStringLiteral("rectangle"));
         object.assetPath = item.value(QStringLiteral("assetPath")).toString();
+        if (item.contains(QStringLiteral("fillColor")) &&
+            !item.value(QStringLiteral("fillColor")).isString())
+        {
+            if (error) *error = QStringLiteral("Scene contains an invalid object color value.");
+            return false;
+        }
+        object.fillColor = item.value(QStringLiteral("fillColor")).toString();
         object.x = item.value(QStringLiteral("x")).toDouble();
         object.y = item.value(QStringLiteral("y")).toDouble();
         object.width = item.value(QStringLiteral("width")).toDouble(100.0);
@@ -181,6 +190,10 @@ bool SceneDocument::fromJson(const QJsonObject& root, QString* error)
             QDir::isAbsolutePath(object.assetPath);
         const bool invalidAssetPath = !object.assetPath.isEmpty() &&
             (unsafeAssetPath || normalizedAssetPath == QStringLiteral("."));
+        const bool invalidFillColor = !object.fillColor.isEmpty() &&
+            (object.fillColor.size() != 7 || object.fillColor.front() != QLatin1Char('#') ||
+             !QColor(object.fillColor).isValid() ||
+             QColor(object.fillColor).name(QColor::HexRgb).compare(object.fillColor, Qt::CaseInsensitive) != 0);
         const bool supportedShape = object.shape == QStringLiteral("rectangle") ||
             object.shape == QStringLiteral("circle") || object.shape == QStringLiteral("triangle") ||
             object.shape == QStringLiteral("sprite");
@@ -188,7 +201,7 @@ bool SceneDocument::fromJson(const QJsonObject& root, QString* error)
             object.assetPath.trimmed().isEmpty();
 
         if (object.id.isEmpty() || object.name.isEmpty() || !supportedShape ||
-            invalidAssetPath || spriteMissingAsset ||
+            invalidAssetPath || invalidFillColor || spriteMissingAsset ||
             !finiteNumber(object.x) || !finiteNumber(object.y) ||
             !finiteNumber(object.width) || !finiteNumber(object.height) ||
             !finiteNumber(object.rotation) || !finiteNumber(object.scaleX) ||

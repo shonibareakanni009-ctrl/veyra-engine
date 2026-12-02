@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 struct SDL_Window;
 
@@ -22,7 +23,8 @@ public:
     RuntimeRenderer& operator=(const RuntimeRenderer&) = delete;
 
     bool initialize(SDL_Window* window, const SceneGeometry& geometry,
-                    std::string* error = nullptr);
+                    std::string* error = nullptr,
+                    std::vector<std::string>* warnings = nullptr);
     void render(int pixelWidth, int pixelHeight);
     void shutdown() noexcept;
 
