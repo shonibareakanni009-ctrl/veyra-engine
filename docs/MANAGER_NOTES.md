@@ -116,3 +116,15 @@ Phase 2 implementation is advanced. Phase 2 is not complete until the open accep
 - #6 [Add a toggleable Recent Uploads panel and safe sprite asset deletion](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/6)
 - #7 [Add per-object color editing and persist colors in scene files](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/7)
 - #8 [Implement native runtime texture rendering for imported sprite objects](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/8)
+
+
+## 2026-12-02 implementation update — issues #4–#8
+
+Akanni asked Aether to begin work on all five owner-reported issues. Changes are being developed on `fix/editor-assets-colors-runtime-sprites`; `main` remains untouched.
+
+- #4 resize defect: identified the unset `m_resizeTransform` snapshot and corrected the pointer transform at resize start. CI and owner visual acceptance remain pending.
+- #5 editor panels: compact responsive Inspector layout, all-side dock areas, independent View → Panels actions, Reset Layout, and QSettings layout persistence are added.
+- #6 assets: Recent Uploads now reads the scene-local Assets folder with thumbnails and metadata. Delete flows protect shared references and constrain file removal to canonical files under Assets.
+- #7 colors: optional v1-compatible `fillColor` is serialized and validated in editor/runtime scene models; editor picker and runtime vertex colors are wired.
+- #8 sprites: scene geometry creates sprite quads; runtime decodes scene-local image files with pinned bimg, caches GPU textures, and draws textured batches with the new bgfx shaders. Static images are the scope; frame animation is later work.
+- Windows Editor, Runtime, and Installer workflows must pass before these changes are called build-verified. Owner GUI acceptance is still required for resize, docks, colors, sprite rendering, and deletion safety.
