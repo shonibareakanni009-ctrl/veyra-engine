@@ -8,6 +8,7 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QVector>
 #include <memory>
 
 class QAction;
@@ -36,6 +37,13 @@ protected:
     void closeEvent(QCloseEvent* event) override;
 
 private:
+    struct PendingAssetRemoval
+    {
+        QString scenePath;
+        QString relativePath;
+        QString absolutePath;
+    };
+
     void createMenus();
     void createToolbar();
     void createDockPanels();
@@ -53,6 +61,7 @@ private:
     void deleteSelectedObject();
     void refreshRecentUploads();
     void removeRecentUpload(const QString& relativePath);
+    void applyPendingAssetRemovals();
     bool resolveSceneAssetPath(const QString& relativePath, QString* absolutePath) const;
     void updateColorButton();
     void runScene();
@@ -75,6 +84,7 @@ private:
     QMenu* m_panelsMenu = nullptr;
     QListWidget* m_recentUploadsList = nullptr;
     QPushButton* m_colorButton = nullptr;
+    QVector<PendingAssetRemoval> m_pendingAssetRemovals;
     QDoubleSpinBox* m_transformFields[7]{};
     QString m_selectedId;
     bool m_refreshingInspector = false;
