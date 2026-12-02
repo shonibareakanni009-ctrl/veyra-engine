@@ -114,3 +114,14 @@ This tracker separates implementation, automated verification, and owner-side ma
 - Selected ZIP as the only supported offline payload archive. The implementation will use libarchive 3.8.11 pinned to upstream commit 03036ffa409a2aa1c5bbad35be2202641a040fda; the upstream release tag is maintainer-signature verified. The reader will explicitly enable ZIP only and reject unsupported entry types and unsafe paths.
 - Phase 1 acceptance requires a valid bundle to update a temporary Veyra installation, tampered or unsafe bundles to be rejected before modification, and injected apply failures to restore the original files without touching external user data.
 - No production private release key will be stored in GitHub. Tests will use ephemeral test-only keys. Authenticode signing remains deferred.
+
+
+## 2026-12-02 Phase 1 implementation checkpoint 1
+
+- Added the pinned libarchive 3.8.11 dependency for the offline ZIP payload reader; the dependency is pinned to immutable upstream commit 03036ffa409a2aa1c5bbad35be2202641a040fda.
+- Introduced manifest schema version 2 with a signed per-file inventory, including normalized destination paths, byte sizes and SHA-256 hashes.
+- Added fail-closed inventory validation: payload paths are restricted to editor/ and runtime/, Windows path traversal and alternate-stream syntax are rejected, reserved device names are rejected, duplicate case-insensitive destinations are rejected, and inventory size/count limits are enforced.
+- Updated the verifier tests to create schema v2 signed manifests. Actual ZIP inspection/extraction and transactional installation are still outstanding.
+- Windows Updater Build #15: [run 46922396195](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46922396195) — pending at the time of this entry.
+- Windows Installer Build #60: [run 46922395789](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46922395789) — pending at the time of this entry.
+- No claim of updater functionality is made at this checkpoint; this is the manifest/dependency foundation for Phase 1.
