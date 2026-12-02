@@ -1,0 +1,133 @@
+# Veyra Offline Updater — Apply Engine Implementation Plan
+
+**Status:** Planning checkpoint — committed before apply-engine implementation.
+**Target:** Windows x64, per-user Veyra installation, offline update bundles.
+**Baseline:** VeyraUpdater.exe currently validates a local signed manifest, verifies the Ed25519 signature and package SHA-256/size, then copies the package into a staging directory. It does not extract or apply it.
+
+## Phase map
+
+| Phase | Scope | Exit condition |
+|---|---|---|
+| 0 — Verification foundation | Existing strict manifest, Ed25519, SHA-256, bounded hashing and staging | Existing security tests pass |
+| 1 — Apply engine | Bundle inspection, safe payload staging, installation layout checks, backup, apply, validation and rollback | Automated tests prove successful update and rollback without touching user data |
+| 2 — Updater experience | Standalone UI/CLI flow, progress and actionable errors, close/relaunch editor | User can select a local bundle and complete an update |
+| 3 — Product integration | Installer packaging, Start Menu shortcut, editor Help menu launch, update history/version display | Installed product exposes the updater end-to-end |
+| 4 — Release readiness | Windows CI transaction tests, clean-install/update/rollback smoke test, operator documentation | All acceptance criteria below pass |
+
+Phase 0 is substantially implemented. Work now starts at Phase 1. Do not describe the updater as complete until Phases 1–4 pass.
+
+## 1. Installed application layout
+
+The current installer uses an application-owned directory with separate subdirectories:
+
+- editor/ — Qt editor, including VeyraEditor.exe and its deployed Qt/runtime dependencies.
+- runtime/ — VeyraRuntime.exe, renderer/runtime dependencies and sample scene.
+- updater/ — standalone VeyraUpdater.exe, manifest schema and notices.
+- User projects and settings are outside the application install directory and are not update payload destinations.
+
+The updater must discover or receive the actual install root; it must not assume the current working directory. The initial implementation targets the existing per-user Inno Setup layout. It must reject an ambiguous or unsafe install root rather than guessing.
+
+## 2. Offline bundle and payload contract
+
+Keep the signed manifest as the trust authority. Evolve its schema deliberately and version it when adding required fields. A bundle must identify:
+
+- Product: veyra-engine.
+- Target version and release channel.
+- Windows x64 platform/architecture.
+- Minimum updater version.
+- Package byte size and SHA-256 digest.
+- Signed payload file inventory: normalized relative path, byte size and SHA-256 for every installed file.
+- A stable release/key identifier; the trusted public key is provisioned with the installed updater, never accepted from the bundle.
+
+The bundle must contain the manifest and a payload archive. The archive format and pinned parser dependency must be selected during the first Phase 1 implementation checkpoint. The selected parser must support streaming extraction and allow the updater to inspect every entry before writing it.
+
+### Archive rejection rules
+
+Reject before modifying the active installation if any entry has:
+
+- An absolute path, drive prefix, UNC path, parent traversal, alternate-stream syntax, or an empty/ambiguous normalized path.
+- A symlink, hard link, reparse-point-like entry, device, FIFO, or other non-regular file type.
+- A duplicate path after Windows case-insensitive normalization.
+- A path outside the explicit application-owned roots (editor/, runtime/, and permitted updater-owned files).
+- A file count, individual size, total expanded size, or compression ratio beyond documented limits.
+- A size/hash mismatch against the signed inventory.
+
+Do not support arbitrary scripts, commands, DLL registration hooks, or manifest-provided executable actions. The initial update payload must be data files and application binaries only.
+
+## 3. Phase 1 — Transactional apply engine
+
+Implement a testable core library separate from UI and process-launch code.
+
+1. **Inspect installation:** canonicalize the install root, reject reparse-point/symlink traversal, verify expected Veyra layout and version metadata, and ensure the destination is not a filesystem root or user-data directory.
+2. **Verify release:** validate strict manifest schema, trusted key ID, Ed25519 signature, package digest/size, product/platform/channel and version compatibility.
+3. **Inspect archive:** enumerate and validate all entries before extraction; enforce resource limits and signed per-file inventory.
+4. **Stage:** extract only validated regular files into a fresh staging directory on the same volume as the installation. Re-hash staged files. Never write directly into the active installation during verification.
+5. **Prepare transaction:** create a unique backup directory for the application-owned files that will be replaced. Record a transaction journal with old/new versions, paths, hashes and current step. Flush/close journal writes before destructive operations.
+6. **Apply:** use a controlled, deterministic replacement sequence. Preserve unrelated files and all external user data. Keep the updater executable outside the files it replaces in the first iteration, so the running updater never has to overwrite itself.
+7. **Validate:** verify every installed file against the signed inventory; run a bounded, non-interactive version/health check for the editor and runtime where practical.
+8. **Commit:** mark the transaction committed only after all checks pass. Retain a clearly bounded previous-version backup until the next successful launch or an explicit cleanup policy.
+9. **Rollback:** on any failure, restore the prior application-owned files from backup, verify restored hashes, record the failure and return a non-zero exit code. If rollback itself fails, preserve the backup and journal and show the exact recovery location.
+
+The transaction must be idempotent and recoverable after process termination or power loss. On next updater launch, detect an incomplete journal and offer/perform deterministic recovery before accepting another update.
+
+## 4. Process coordination and restart
+
+- The updater must run as a separate process from the editor.
+- Ask the user to save work and close the editor/runtime; do not silently terminate active work.
+- Detect remaining Veyra processes and wait with a bounded timeout. If still running, stop and explain which process must be closed.
+- Do not replace a running executable.
+- After successful apply and validation, launch editor/VeyraEditor.exe with a safe working directory.
+- Do not auto-launch the editor after a failed update or failed rollback.
+- First implementation keeps updater/VeyraUpdater.exe stable and outside the update payload. Updating the updater itself is a later, separately designed bootstrapper task.
+
+## 5. Phase 2 — User experience
+
+Provide a standalone Windows updater experience with:
+
+- Select Offline Update Bundle.
+- Installed version and target version/channel/release notes.
+- Verify and Install actions with explicit confirmation.
+- Progress/status for verification, staging, backup, apply, validation and restart.
+- Clear failure details and recovery/rollback status.
+- A command-line mode for CI and diagnostics; no secrets or private keys in command arguments or logs.
+
+## 6. Phase 3 — Product integration
+
+- Package the updater and its trusted public-key configuration with the installer.
+- Add a Start Menu shortcut named Veyra Updater.
+- Add an editor Help-menu action to launch the standalone updater and pass only the validated install root.
+- Keep the editor's existing user data outside the application install directory.
+- Add version/update history only after the transaction journal and installed version source are stable.
+- Update installer README and user documentation to explain offline bundle use and recovery.
+
+## 7. Release-key and signing boundary
+
+- Ed25519 manifest signing is mandatory for update authenticity.
+- The private release key is generated and retained by the release owner outside the repository and CI; never commit it or print it in logs.
+- Only the public key and key ID are installed as trust configuration.
+- Add a local release-bundle signing tool only after the manifest and payload format are finalized.
+- Windows Authenticode signing of EXE/installer files remains deferred, as requested. It is separate from Ed25519 update-manifest signing.
+
+## 8. Test strategy
+
+Automated tests must cover:
+
+- Valid signed bundle updates a temporary fake Veyra installation.
+- Invalid signature, wrong key ID, wrong product/platform/channel and incompatible version are rejected.
+- Package tampering and per-file hash/size mismatch are rejected.
+- Traversal, absolute paths, drive/UNC paths, alternate streams, duplicate case-insensitive names, symlinks and non-regular entries are rejected.
+- Archive bombs/resource-limit violations are rejected.
+- Existing app files are backed up and replaced on success.
+- A simulated failure at every destructive transaction step triggers rollback.
+- A crash/incomplete journal is recovered safely.
+- User projects/settings outside the install root remain unchanged.
+- A running editor/runtime blocks apply without force-killing user work.
+- Successful apply restarts the editor; failed apply does not.
+
+CI must build with MSVC x64 and run the full test suite. Installer smoke tests must install a clean copy, apply a locally generated test update, verify the new version and preserved user data, then exercise rollback. CI test signing keys must be ephemeral test-only keys and must never be treated as production trust roots.
+
+## 9. Definition of done
+
+The updater is only called functional when a real Windows test installation can apply a valid offline bundle, replace the editor/runtime files, preserve user data, restart successfully, reject tampered bundles without changing the installation, and restore the previous working version after a deliberately induced failure.
+
+A successful compile, CLI help check, or manifest-verification test alone does not satisfy this definition.
