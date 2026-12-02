@@ -166,7 +166,7 @@ add_executable(VeyraRuntime
 )
 add_dependencies(VeyraRuntime VeyraRuntimeShaders)
 target_include_directories(VeyraRuntime PRIVATE "${VEYRA_RUNTIME_GENERATED_DIR}")
-target_link_libraries(VeyraRuntime PRIVATE VeyraRuntimeCore SDL3::SDL3-static bgfx windowscodecs ole32)
+target_link_libraries(VeyraRuntime PRIVATE VeyraRuntimeCore SDL3::SDL3-static bgfx bimg_decode windowscodecs ole32)
 target_compile_features(VeyraRuntime PRIVATE cxx_std_20)
 
 function(veyra_enable_warnings target_name)
