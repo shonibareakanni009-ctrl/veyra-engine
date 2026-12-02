@@ -26,6 +26,7 @@
 #include <iterator>
 #include <limits>
 #include <string>
+#include <system_error>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -256,7 +257,7 @@ bool RuntimeRenderer::initialize(SDL_Window* window, const SceneGeometry& geomet
 
     const std::uint8_t whitePixel[4] = {255U, 255U, 255U, 255U};
     m_impl->whiteTexture = bgfx::createTexture2D(
-        1U, 1U, false, 1U, bgfx::TextureFormat::RGBA8, BGFX_TEXTURE_NONE,
+        1U, 1U, false, 1U, bgfx::TextureFormat::RGBA8, BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP,
         bgfx::copy(whitePixel, sizeof(whitePixel)));
     if (!bgfx::isValid(m_impl->whiteTexture))
     {
@@ -325,7 +326,8 @@ bool RuntimeRenderer::initialize(SDL_Window* window, const SceneGeometry& geomet
                 const std::uint32_t byteCount = static_cast<std::uint32_t>(pixels.size());
                 texture = bgfx::createTexture2D(
                     imageWidth, imageHeight, false, 1U, bgfx::TextureFormat::RGBA8,
-                    BGFX_TEXTURE_NONE, bgfx::copy(pixels.data(), byteCount));
+                    BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP,
+                    bgfx::copy(pixels.data(), byteCount));
                 if (!bgfx::isValid(texture))
                 {
                     addWarning(warnings, "bgfx could not upload sprite texture: " +
