@@ -118,6 +118,39 @@ bool parseSha256(std::string_view value, std::array<std::uint8_t, 32>& output)
     return true;
 }
 
+bool isSafePayloadPath(const std::string& path)
+{
+    if (path.empty() || path.size() > 240U || path.front() == '/' ||
+        path.find('\\\\') != std::string::npos || path.find(':') != std::string::npos)
+        return false;
+    if (path.rfind("editor/", 0U) != 0U && path.rfind("runtime/", 0U) != 0U)
+        return false;
+    std::size_t start = 0U;
+    while (start < path.size())
+    {
+        const std::size_t end = path.find('/', start);
+        const std::string part = path.substr(start, end == std::string::npos ? end : end - start);
+        if (part.empty() || part == "." || part == ".." ||
+            part.back() == '.' || part.back() == ' ')
+            return false;
+        if (!std::all_of(part.begin(), part.end(), [](unsigned char c)
+            { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                     (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'; }))
+            return false;
+        std::string stem = part.substr(0U, part.find('.'));
+        std::transform(stem.begin(), stem.end(), stem.begin(),
+            [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+        if (stem == "CON" || stem == "PRN" || stem == "AUX" || stem == "NUL" ||
+            (stem.size() == 4U && (stem.rfind("COM", 0U) == 0U || stem.rfind("LPT", 0U) == 0U) &&
+             stem[3] >= '1' && stem[3] <= '9'))
+            return false;
+        if (end == std::string::npos)
+            break;
+        start = end + 1U;
+    }
+    return true;
+}
+
 bool readFileBounded(const std::filesystem::path& path, std::string& output,
                      std::string* error)
 {
@@ -160,13 +193,13 @@ bool loadAndValidateManifest(const std::filesystem::path& manifestPath,
     const std::set<std::string> topKeys = {
         "schemaVersion", "product", "version", "channel", "platform",
         "architecture", "minimumUpdaterVersion", "releaseNotesUrl",
-        "package", "signature"
+        "package", "files", "signature"
     };
     if (!hasExactlyKeys(document, topKeys))
         return fail(error, "Manifest contains missing or unexpected top-level fields.");
 
     if (!document["schemaVersion"].is_number_integer() ||
-        document["schemaVersion"].get<int>() != 1 ||
+        document["schemaVersion"].get<int>() != 2 ||
         document["product"] != "veyra-engine" ||
         document["platform"] != "windows" ||
         document["architecture"] != "x64")
@@ -214,6 +247,40 @@ bool loadAndValidateManifest(const std::filesystem::path& manifestPath,
     if (!parseSha256(package["sha256"].get<std::string>(), packageHash))
         return fail(error, "Package SHA-256 must contain exactly 64 hexadecimal characters.");
 
+    const Json& files = document["files"];
+    if (!files.is_array() || files.empty() || files.size() > 10000U)
+        return fail(error, "Signed payload inventory must contain between 1 and 10000 files.");
+    std::set<std::string> normalizedPaths;
+    std::uint64_t totalPayloadBytes = 0U;
+    std::vector<PayloadFile> payloadFiles;
+    payloadFiles.reserve(files.size());
+    for (const Json& item : files)
+    {
+        if (!hasExactlyKeys(item, {"path", "sizeBytes", "sha256"}) ||
+            !item["path"].is_string() ||
+            !item["sizeBytes"].is_number_unsigned() &&
+             !(item["sizeBytes"].is_number_integer() && item["sizeBytes"].get<std::int64_t>() > 0) ||
+            !item["sha256"].is_string())
+            return fail(error, "A signed payload file entry is malformed.");
+        PayloadFile payloadFile;
+        payloadFile.path = item["path"].get<std::string>();
+        payloadFile.sizeBytes = item["sizeBytes"].get<std::uint64_t>();
+        if (!isSafePayloadPath(payloadFile.path) || payloadFile.sizeBytes == 0U ||
+            payloadFile.sizeBytes > MaximumPackageBytes)
+            return fail(error, "A signed payload path or file size is unsafe.");
+        std::string folded = payloadFile.path;
+        std::transform(folded.begin(), folded.end(), folded.begin(),
+            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (!normalizedPaths.insert(folded).second)
+            return fail(error, "Signed payload contains duplicate Windows paths.");
+        if (payloadFile.sizeBytes > MaximumPackageBytes - totalPayloadBytes)
+            return fail(error, "Signed payload exceeds the 2 GiB expanded-size limit.");
+        totalPayloadBytes += payloadFile.sizeBytes;
+        if (!parseSha256(item["sha256"].get<std::string>(), payloadFile.sha256))
+            return fail(error, "A payload SHA-256 must contain exactly 64 hexadecimal characters.");
+        payloadFiles.push_back(std::move(payloadFile));
+    }
+
     const Json& signature = document["signature"];
     if (!hasExactlyKeys(signature, {"algorithm", "keyId", "value"}) ||
         signature["algorithm"] != "Ed25519" ||
@@ -240,6 +307,7 @@ bool loadAndValidateManifest(const std::filesystem::path& manifestPath,
     signedPayload.erase("signature");
     const std::string canonical = signedPayload.dump(-1, ' ', false, Json::error_handler_t::strict);
 
+    manifest.files = std::move(payloadFiles);
     manifest.keyId = keyId;
     manifest.version = versionText;
     manifest.channel = channelText;
