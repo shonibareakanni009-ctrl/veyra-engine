@@ -1,6 +1,6 @@
 # Veyra Engine — Progress Tracker
 
-**Last updated:** 2026-11-20
+**Last updated:** 2026-12-02
 
 This tracker separates implementation, automated verification, and owner-side manual acceptance. A green build is not treated as a visual or end-to-end GUI test.
 
@@ -11,29 +11,34 @@ This tracker separates implementation, automated verification, and owner-side ma
 | Shared engine layout | **Verified** — editor and runtime are separate subprojects under `engine/` |
 | Editor | Qt 6 editor; Windows Editor Build passes; prior manual editor smoke test passed |
 | Scene authoring | Rectangle, circle, triangle, and imported sprite authoring verified |
+| Direct manipulation | Eight selection handles for move/resize implemented (2026-11-28); owner visual acceptance still required |
 | Scene persistence | Versioned `.vscene` v1 loader/save validation in place |
-| Runtime base | Qt-free SDL3 runtime; owner manually confirmed its window opens and Escape/window-close exit on 2026-11-09 |
+| Runtime base | Qt-free SDL3 runtime; owner confirmed window open and Escape/window-close exit on 2026-11-09 |
 | CPU scene geometry | Rectangle/circle/triangle mesh generation implemented; Windows Runtime Build #20 passed |
-| bgfx renderer | Pinned bgfx dependency, embedded DXBC shaders, SDL3 Win32 swap-chain hookup, Direct3D 11 renderer and frame loop committed; first renderer compile exposed bgfx API mismatches, corrected on 2026-11-20; corrected Windows runtime and installer builds passed |
-| Editor Run/Stop | F5 / Shift+F5, QProcess argument-array launch, owned-process stop, and output dock implemented; Windows Editor Build passed |
-| Installer | Inno Setup per-user prototype; earlier silent install/uninstall and external-data preservation tests passed; updater included; latest Windows installer package and silent install/uninstall smoke tests passed on 2026-11-20 |
-| Updater | Local prototype validates manifest structure, Ed25519 signature, SHA-256/size, and stages verified local package; Windows updater build/security tests passed on clean source commit `866c9e0` and dependency-notice package run `42659501624`; the additional 2 GiB hashing cap is awaiting its own CI run |
-| Release/update service | Not complete — no remote downloader, installer/apply helper, rollback, release endpoint, or release key policy |
-| Website About section | Implemented; website CI passed and Vercel deployment previously reported READY; live click-through remains owner-side |
+| bgfx renderer | Implemented and corrected (2026-11-20); Windows Runtime/Installer builds passed; **owner visual acceptance still pending** |
+| Editor Run/Stop | F5 / Shift+F5, QProcess launch, owned-process stop, output dock implemented; Windows Editor Build passed; **owner manual acceptance still pending** |
+| Branding | Canonical Veyra icon (SVG → ICO) integrated into editor and installer workflows (2026-11-28) |
+| Installer | Inno Setup per-user prototype; silent install/uninstall and external-data preservation CI passed; updater included; owner clean-machine GUI acceptance still pending |
+| Updater | Local verifier/stager (manifest, Ed25519, SHA-256) implemented; Phase 1 apply-engine foundation started 2026-12-02 (libarchive ZIP pin + manifest schema v2 inventory validation); **extract/apply/rollback not implemented yet** |
+| Release/update service | Not complete — no remote downloader, transactional apply helper, rollback, release endpoint, or production release key |
+| Website About section | Implemented; website CI passed and Vercel previously reported READY; live click-through remains owner-side |
 
 ## Phase 2 work completed or implemented
 
 - [x] Record Phase 2 execution plan and six checkpoints.
 - [x] Move editor/runtime into shared `engine/` with independent CMake targets.
-- [x] Owner manually launches packaged SDL runtime window (2026-11-09); blank is expected before renderer.
+- [x] Owner manually launches packaged SDL runtime window (2026-11-09); blank was expected before renderer.
 - [x] Add renderer-independent geometry module and tests.
 - [x] Pass Windows Runtime Build #20: [run 42655582427](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/42655582427) (geometry CMake/test checkpoint).
-- [x] Add bgfx integration, shader inputs and SDL3 Win32 HWND renderer implementation; visual and renderer Windows build and tests passed on 2026-11-20; owner visual acceptance pending.
+- [x] Add bgfx integration, shader inputs and SDL3 Win32 HWND renderer implementation; corrected API mismatches; Windows runtime and installer builds passed on 2026-11-20; owner visual acceptance pending.
 - [x] Add Editor Run/Stop actions and output capture; Windows Editor Build passed: [run 42657773169](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/42657773169).
 - [x] Add Windows updater project, strict local manifest validation, Ed25519 verification, SHA-256 package verification, and local verified staging.
 - [x] Updater security CI passed after the stack-buffer fix and debug-output cleanup: [run 42659055214](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/42659055214). The separate updater package including third-party license notices passed: [run 42659501624](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/42659501624).
 - [x] Include updater in installer staging and add post-install file/CLI checks; latest installer run passed.
 - [x] Add and push the Phase 2 Completion Sprint plan: [PHASE_2_COMPLETION_SPRINT.md](PHASE_2_COMPLETION_SPRINT.md).
+- [x] Editor direct-manipulation handles and Inspector dock relocation (2026-11-28).
+- [x] Veyra application icon integration for editor and installer (2026-11-28).
+- [x] Offline updater apply-engine plan and Phase 1 foundation kickoff (2026-12-02).
 
 ## Phase 2 acceptance still open
 
@@ -41,8 +46,9 @@ This tracker separates implementation, automated verification, and owner-side ma
 |---|---|
 | Runtime renderer | Windows Runtime Build passed (run 44698749487); owner must run packaged sample and confirm all three shapes render, resize, Escape and close |
 | Editor Run/Stop | Owner must manually save a scene, run it from editor, see runtime window, then stop it from editor |
-| Installer | Windows Installer Build passed (run 44698749510), including updater build/tests and silent install/uninstall smoke tests; owner still needs clean-machine GUI install, repair/upgrade and launch checks |
-| Updater | Local verifier/stager tests pass; remote download, safe archive/installer application, helper process, rollback and production update endpoint are not implemented |
+| Editor direct manipulation | Owner must verify move, all eight resize handles, Inspector live values, and top Inspector placement |
+| Installer | Windows Installer Build has passed silent install/uninstall smoke tests; owner still needs clean-machine GUI install, repair/upgrade and launch checks |
+| Updater | Local verifier/stager exists; Phase 1 apply foundation started; ZIP extract, transactional install, and rollback are not implemented; remote download and production update endpoint are not implemented |
 | Release trust | No private release signing key, trusted production public key provisioning, key rotation, or protected release signing process. Release signing was deferred by the project owner |
 | End-to-end | Install → edit/save → Run/Stop → update/rollback → uninstall/reinstall sequence not yet passed |
 | Website | Live About navigation click-through still pending |
@@ -56,17 +62,20 @@ This tracker separates implementation, automated verification, and owner-side ma
 - Manual runtime launch passed on 2026-11-09: window opened (blank before renderer), and both Escape and the window close button exited cleanly.
 - Geometry CI passed in Runtime Build #20.
 - Editor Run/Stop Windows compile/tests passed in run 42657773169.
-- Updater local security tests and packaging passed in runs 42659055214 and 42659501624; a further package-size bound was committed after those passes and is pending CI.
+- Updater local security tests and packaging passed in runs 42659055214 and 42659501624.
+- Renderer correction CI passed: [Windows Runtime Build](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/44698749487) and [Windows Installer Build](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/44698749510).
 
 ## Not implemented / outside current Phase 2 scope
 
-- Production updater HTTP download, archive extraction, installer/apply helper, transactional version switching, rollback, release hosting and key rotation.
+- Offline updater ZIP extract, transactional apply, and rollback (Phase 1 apply engine in progress; not complete).
+- Production updater HTTP download, release hosting, and key rotation.
 - Sprite texture rendering in the native runtime.
 - Project creation/opening/settings, export pipeline, physics, animation, audio, particles, scripting and Lua.
 - Linux, Android and engine-produced Web targets.
 
 **Phase 2 is not marked complete yet.** The remaining gates are explicitly listed above; code being present does not substitute for a required CI or manual acceptance result.
 
+---
 
 ## 2026-11-20 renderer correction update
 
@@ -75,7 +84,7 @@ This tracker separates implementation, automated verification, and owner-side ma
 - Corrected `engine/runtime/src/runtime_renderer.cpp` to initialize and resize through `bgfx::Init::swapChain` / `bgfx::reset(flags, &swapChain)` and to upload `GeometryVertex::rgba`.
 - Code commit: `4d4c3ea47cca7825b2a468e4d2745755aa411e30`.
 - Documentation plan and implementation record commits: `6422e638dd973a18c40f4f196ece37f6a6fea012`, `14ae0caf45a151eb52563a7980cc1ba4d76d65ce`.
-- Corrected CI passed: [Windows Runtime Build](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/44698749487) (configure, compile, scene tests, package upload) and [Windows Installer Build](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/44698749510) (editor/runtime/updater builds, all engine tests, Inno Setup compile, silent install/smoke-test/uninstall, artifact upload).
+- Corrected CI passed: [Windows Runtime Build](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/44698749487) and [Windows Installer Build](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/44698749510).
 - Artifacts are available: runtime package `veyra-runtime-windows-x64` (2,449,011 bytes) and installer `veyra-engine-installer-windows-x64` (41,949,148 bytes).
 - Editor Run/Stop implementation is present in `engine/editor/src/editor_main_window.cpp`; owner-side F5/Shift+F5 acceptance remains open.
 - The local updater remains a verifier/stager prototype, not a production remote updater. Code signing was deferred by the project owner; no production release signing key or endpoint is configured.
@@ -89,9 +98,9 @@ This tracker separates implementation, automated verification, and owner-side ma
 - Moved the Inspector dock from the right side to the top dock area below the menu/toolbar region. Its transform controls now use a compact horizontal arrangement; the dock remains movable and floatable.
 - Plan: [EDITOR_DIRECT_MANIPULATION_PLAN.md](EDITOR_DIRECT_MANIPULATION_PLAN.md).
 - Implementation commits: `fef04fb77ff9789d970bf6e0ecb26a942b72ec18`, `bb373c456249275e2f14f376a197c83c17cf8fd6`, `c79692c659b21cc99881faf356093483838edc26`, `9ea690e9e461c41f39e60ce34289ab94de936d54`, `da6900f216b2a7019329e0b525688e83a916bde7`.
-- Windows Editor Build: [run 46136904061](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46136904061) — queued/in progress at the time of this update.
-- Windows Installer Build: [run 46136904172](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46136904172) — pending at the time of this update.
-- Owner-side visual acceptance is still required after a successful build. Verify move, all eight resize handles, Inspector live values, and the Inspector's top placement in the packaged editor.
+- Windows Editor Build: [run 46136904061](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46136904061) — recorded as queued/in progress at the time of the original entry.
+- Windows Installer Build: [run 46136904172](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46136904172) — recorded as pending at the time of the original entry.
+- Owner-side visual acceptance is still required. Verify move, all eight resize handles, Inspector live values, and the Inspector's top placement in the packaged editor.
 
 ## 2026-11-28 offline updater and application icon
 
@@ -100,11 +109,9 @@ This tracker separates implementation, automated verification, and owner-side ma
 - Added a Windows icon-generation script, Qt resource, Windows executable resource template, and Qt application/window icon setup.
 - Updated the editor CMake target to embed the generated Windows icon resource and load the SVG icon at runtime.
 - Updated Windows Editor and Installer workflows to generate the ICO and pass it to CMake; the installer stages the icon and uses it for the setup executable and editor shortcuts.
-- CI runs for the icon integration: [Windows Editor Build](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46137493516) and [Windows Installer Build](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46137497067) — both were still running when this progress entry was prepared.
+- CI runs for the icon integration: [Windows Editor Build](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46137493516) and [Windows Installer Build](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46137497067) — both were still running when the original progress entry was prepared.
 - Offline update application is **not yet implemented**. The existing updater remains a signed-manifest verifier/stager. The next implementation must add the offline bundle format, safe extraction, transactional apply/rollback, and a user-facing updater workflow.
 - Before production offline bundles can be accepted, a release signing key pair must be provisioned securely: the private key stays offline/outside GitHub, and only its public key is installed as the updater trust root. Executable Authenticode signing remains deferred; manifest/package authenticity is still required.
-
-
 
 ## 2026-12-02 offline updater apply-engine kickoff
 
@@ -115,13 +122,12 @@ This tracker separates implementation, automated verification, and owner-side ma
 - Phase 1 acceptance requires a valid bundle to update a temporary Veyra installation, tampered or unsafe bundles to be rejected before modification, and injected apply failures to restore the original files without touching external user data.
 - No production private release key will be stored in GitHub. Tests will use ephemeral test-only keys. Authenticode signing remains deferred.
 
-
 ## 2026-12-02 Phase 1 implementation checkpoint 1
 
 - Added the pinned libarchive 3.8.11 dependency for the offline ZIP payload reader; the dependency is pinned to immutable upstream commit 03036ffa409a2aa1c5bbad35be2202641a040fda.
 - Introduced manifest schema version 2 with a signed per-file inventory, including normalized destination paths, byte sizes and SHA-256 hashes.
-- Added fail-closed inventory validation: payload paths are restricted to editor/ and runtime/, Windows path traversal and alternate-stream syntax are rejected, reserved device names are rejected, duplicate case-insensitive destinations are rejected, and inventory size/count limits are enforced.
+- Added fail-closed inventory validation: payload paths are restricted to `editor/` and `runtime/`, Windows path traversal and alternate-stream syntax are rejected, reserved device names are rejected, duplicate case-insensitive destinations are rejected, and inventory size/count limits are enforced.
 - Updated the verifier tests to create schema v2 signed manifests. Actual ZIP inspection/extraction and transactional installation are still outstanding.
 - Windows Updater Build #15: [run 46922396195](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46922396195) — pending at the time of this entry.
 - Windows Installer Build #60: [run 46922395789](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46922395789) — pending at the time of this entry.
-- No claim of updater functionality is made at this checkpoint; this is the manifest/dependency foundation for Phase 1.
+- No claim of updater apply functionality is made at this checkpoint; this is the manifest/dependency foundation for Phase 1.
