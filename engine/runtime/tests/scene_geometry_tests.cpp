@@ -6,6 +6,8 @@
 #include "scene_geometry.h"
 
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string_view>
 
@@ -73,6 +75,31 @@ void testWorldCoordinatesAndRotation()
     }
 }
 
+void testSpriteBatchIsCreatedForSceneAsset()
+{
+    const auto root = std::filesystem::temp_directory_path() / "veyra-runtime-geometry-sprite-test";
+    std::error_code error;
+    std::filesystem::remove_all(root, error);
+    std::filesystem::create_directories(root / "Assets", error);
+    check(!error, "temporary Assets directory is created");
+    {
+        std::ofstream image(root / "Assets" / "sprite.png", std::ios::binary);
+        image << "test image placeholder";
+    }
+    Veyra::Runtime::SceneDocument scene;
+    std::string loadError;
+    check(Veyra::Runtime::SceneDocument::loadFromString(
+        R"json({"format":"veyra-scene","formatVersion":1,"objects":[
+          {"id":"sprite","name":"Sprite","shape":"sprite","assetPath":"Assets/sprite.png","width":64,"height":32}
+        ]})json", scene, &loadError), "sprite scene loads");
+    const auto geometry = Veyra::Runtime::buildSceneGeometry(scene, 32U, root);
+    check(geometry.vertices.size() == 4U, "sprite quad has four vertices");
+    check(geometry.indices.size() == 6U, "sprite quad has two triangles");
+    check(geometry.batches.size() == 1U && !geometry.batches[0].texturePath.empty(),
+          "sprite draw batch carries its validated image path");
+    std::filesystem::remove_all(root, error);
+}
+
 void testCircleSegmentClamp()
 {
     Veyra::Runtime::SceneDocument scene;
@@ -92,6 +119,7 @@ int main()
 {
     testPrimitiveCountsAndUnsupportedObjects();
     testWorldCoordinatesAndRotation();
+    testSpriteBatchIsCreatedForSceneAsset();
     testCircleSegmentClamp();
 
     if (failures != 0)
