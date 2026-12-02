@@ -243,6 +243,8 @@ void SceneViewport::mousePressEvent(QMouseEvent* event)
                 m_resizeStartLocal = inverse.map(screen);
                 m_resizeStartWidth = object->width;
                 m_resizeStartHeight = object->height;
+                m_resizeStartX = object->x;
+                m_resizeStartY = object->y;
                 event->accept();
                 return;
             }
@@ -289,8 +291,8 @@ void SceneViewport::mouseMoveEvent(QMouseEvent* event)
 
                 object->width = newWidth;
                 object->height = newHeight;
-                object->x += screenShift.x();
-                object->y -= screenShift.y();
+                object->x = m_resizeStartX + screenShift.x();
+                object->y = m_resizeStartY - screenShift.y();
                 m_document->markModified();
                 update();
                 if (m_objectChanged) m_objectChanged();
