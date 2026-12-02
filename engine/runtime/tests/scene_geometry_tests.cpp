@@ -43,7 +43,7 @@ bool near(float actual, float expected)
     return std::abs(actual - expected) < 0.001F;
 }
 
-void testPrimitiveCountsAndUnsupportedObjects()
+void testPrimitiveCountsAndSpritesWithoutProjectPath()
 {
     Veyra::Runtime::SceneDocument scene;
     std::string error;
@@ -100,6 +100,21 @@ void testSpriteBatchIsCreatedForSceneAsset()
     std::filesystem::remove_all(root, error);
 }
 
+void testCustomFillColorReachesRuntimeVertices()
+{
+    Veyra::Runtime::SceneDocument scene;
+    std::string error;
+    check(Veyra::Runtime::SceneDocument::loadFromString(
+        R"json({"format":"veyra-scene","formatVersion":1,"objects":[
+          {"id":"colored","name":"Colored","shape":"rectangle","fillColor":"#12ABef"}
+        ]})json", scene, &error), "colored scene loads");
+    const auto geometry = Veyra::Runtime::buildSceneGeometry(scene);
+    check(!geometry.vertices.empty(), "colored primitive creates vertices");
+    if (!geometry.vertices.empty())
+        check(geometry.vertices[0].rgba == 0xFFEFAB12U,
+              "hex RGB color is packed into RGBA vertex bytes");
+}
+
 void testCircleSegmentClamp()
 {
     Veyra::Runtime::SceneDocument scene;
@@ -117,9 +132,10 @@ void testCircleSegmentClamp()
 
 int main()
 {
-    testPrimitiveCountsAndUnsupportedObjects();
+    testPrimitiveCountsAndSpritesWithoutProjectPath();
     testWorldCoordinatesAndRotation();
     testSpriteBatchIsCreatedForSceneAsset();
+    testCustomFillColorReachesRuntimeVertices();
     testCircleSegmentClamp();
 
     if (failures != 0)
