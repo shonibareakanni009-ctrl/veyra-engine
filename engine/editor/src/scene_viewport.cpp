@@ -15,6 +15,7 @@
 #include <QPen>
 #include <QTransform>
 #include <QCursor>
+#include <QColor>
 #include <QLineF>
 #include <algorithm>
 #include <array>
@@ -158,7 +159,10 @@ void SceneViewport::paintEvent(QPaintEvent* event)
         const QRectF bounds(-object.width / 2.0, -object.height / 2.0,
                             object.width, object.height);
         const bool selected = object.id == m_selectedId;
-        painter.setBrush(selected ? QColor(56, 125, 210, 170) : QColor(93, 111, 137, 150));
+        QColor fillColor(object.fillColor);
+        if (!fillColor.isValid())
+            fillColor = selected ? QColor(56, 125, 210, 170) : QColor(93, 111, 137, 150);
+        painter.setBrush(fillColor);
         painter.setPen(QPen(selected ? QColor(132, 190, 255) : QColor(151, 164, 184),
                             selected ? 2.0 : 1.0));
         if (object.shape == QStringLiteral("sprite"))
@@ -230,7 +234,8 @@ void SceneViewport::mousePressEvent(QMouseEvent* event)
         if (SceneObject* object = m_document->find(m_selectedId))
         {
             bool invertible = false;
-            const QTransform inverse = objectTransform(*object).inverted(&invertible);
+            m_resizeTransform = objectTransform(*object);
+            const QTransform inverse = m_resizeTransform.inverted(&invertible);
             if (invertible)
             {
                 m_activeHandle = handle;
