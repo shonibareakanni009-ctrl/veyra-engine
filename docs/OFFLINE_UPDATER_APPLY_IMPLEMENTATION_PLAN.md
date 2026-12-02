@@ -39,7 +39,7 @@ Keep the signed manifest as the trust authority. Evolve its schema deliberately 
 - Signed payload file inventory: normalized relative path, byte size and SHA-256 for every installed file.
 - A stable release/key identifier; the trusted public key is provisioned with the installed updater, never accepted from the bundle.
 
-The bundle must contain the manifest and a payload archive. The archive format and pinned parser dependency must be selected during the first Phase 1 implementation checkpoint. The selected parser must support streaming extraction and allow the updater to inspect every entry before writing it.
+The bundle uses a ZIP payload archive, with the signed manifest stored alongside it. The reader will use libarchive 3.8.11, pinned to upstream commit 03036ffa409a2aa1c5bbad35be2202641a040fda (the upstream v3.8.11 tag has a verified maintainer signature). The updater will explicitly enable only ZIP format and the unfiltered archive stream; it will not auto-detect or accept tar, 7z, RAR, or nested archive formats. Extraction is streaming, and every entry is inspected and checked against the signed file inventory before it is written. Windows support and the current stable release are documented by the upstream project: https://www.libarchive.org/ and https://github.com/libarchive/libarchive/releases/tag/v3.8.11.
 
 ### Archive rejection rules
 
