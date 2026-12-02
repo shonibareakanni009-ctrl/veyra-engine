@@ -25,6 +25,29 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(nlohmann_json)
 
+
+# libarchive 3.8.11 — immutable upstream commit, used for the offline ZIP
+# payload reader. Build only the static library and disable optional codecs,
+# command-line tools, tests, and install rules. Version 1 bundles use ZIP STORE
+# entries, so the updater has no runtime compression dependency.
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+foreach(option_name
+    ENABLE_MBEDTLS ENABLE_NETTLE ENABLE_OPENSSL ENABLE_MD ENABLE_LIBB2
+    ENABLE_LZ4 ENABLE_LZO ENABLE_LZMA ENABLE_ZSTD ENABLE_ZLIB ENABLE_BZip2
+    ENABLE_LIBXML2 ENABLE_BSDXML ENABLE_EXPAT ENABLE_WIN32_XMLLITE
+    ENABLE_PCREPOSIX ENABLE_PCRE2POSIX ENABLE_LIBGCC ENABLE_CNG
+    ENABLE_TAR ENABLE_CPIO ENABLE_CAT ENABLE_UNZIP ENABLE_XATTR ENABLE_ACL
+    ENABLE_ICONV ENABLE_TEST ENABLE_COVERAGE ENABLE_INSTALL)
+    set(${option_name} OFF CACHE BOOL "" FORCE)
+endforeach()
+FetchContent_Declare(
+    libarchive
+    GIT_REPOSITORY https://github.com/libarchive/libarchive.git
+    GIT_TAG 03036ffa409a2aa1c5bbad35be2202641a040fda
+    GIT_SHALLOW FALSE
+)
+FetchContent_MakeAvailable(libarchive)
+
 # Monocypher 4.0.3, pinned to the immutable upstream commit. The optional
 # Ed25519 source is compiled explicitly; the library has no CMake project.
 FetchContent_Declare(
@@ -55,7 +78,7 @@ add_library(VeyraUpdaterCore STATIC
 target_include_directories(VeyraUpdaterCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(VeyraUpdaterCore
     PUBLIC nlohmann_json::nlohmann_json
-    PRIVATE VeyraMonocypher bcrypt
+    PRIVATE VeyraMonocypher archive_static bcrypt
 )
 target_compile_features(VeyraUpdaterCore PUBLIC cxx_std_20)
 
