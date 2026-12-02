@@ -10,6 +10,8 @@
 #include "scene_viewport.h"
 
 #include <QAction>
+#include <QBoxLayout>
+#include <QColorDialog>
 #include <QCoreApplication>
 #include <QCloseEvent>
 #include <QDockWidget>
@@ -23,12 +25,17 @@
 #include <QHBoxLayout>
 #include <QInputDialog>
 #include <QKeySequence>
+#include <QListWidget>
+#include <QListWidgetItem>
+#include <QListView>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
 #include <QPlainTextEdit>
 #include <QProcess>
+#include <QPushButton>
+#include <QSettings>
 #include <QMessageBox>
 #include <QStatusBar>
 #include <QStringList>
@@ -52,6 +59,11 @@ EditorMainWindow::EditorMainWindow(QWidget* parent)
     createMenus();
     createToolbar();
     createDockPanels();
+    QSettings settings(QStringLiteral("Veyra"), QStringLiteral("VeyraEngineEditor"));
+    const QByteArray savedGeometry = settings.value(QStringLiteral("MainWindow/Geometry")).toByteArray();
+    const QByteArray savedDockState = settings.value(QStringLiteral("MainWindow/DockState")).toByteArray();
+    if (!savedGeometry.isEmpty()) restoreGeometry(savedGeometry);
+    if (!savedDockState.isEmpty()) restoreState(savedDockState, 1);
 
     m_sceneViewport->setSelectionChangedCallback([this](const QString& id)
     {
@@ -73,6 +85,7 @@ EditorMainWindow::EditorMainWindow(QWidget* parent)
     });
 
     refreshHierarchy();
+    refreshRecentUploads();
     updateWindowTitle();
     statusBar()->showMessage("Ready — add objects, import sprites, select them, and drag them in the 2D scene.");
 }
@@ -86,6 +99,9 @@ void EditorMainWindow::closeEvent(QCloseEvent* event)
         event->ignore();
         return;
     }
+    QSettings settings(QStringLiteral("Veyra"), QStringLiteral("VeyraEngineEditor"));
+    settings.setValue(QStringLiteral("MainWindow/Geometry"), saveGeometry());
+    settings.setValue(QStringLiteral("MainWindow/DockState"), saveState(1));
     stopRuntime();
     event->accept();
 }
@@ -122,7 +138,23 @@ void EditorMainWindow::createMenus()
     deleteObjectAction->setShortcut(QKeySequence::Delete);
     connect(deleteObjectAction, &QAction::triggered, this, [this]() { deleteSelectedObject(); });
 
-    menuBar()->addMenu("&View")->addAction("Reset Layout")->setEnabled(false);
+    QMenu* view = menuBar()->addMenu("&View");
+    m_panelsMenu = view->addMenu("Panels");
+    QAction* resetLayoutAction = view->addAction("Reset Layout");
+    connect(resetLayoutAction, &QAction::triggered, this, [this]()
+    {
+        addDockWidget(Qt::LeftDockWidgetArea, m_hierarchyDock);
+        addDockWidget(Qt::TopDockWidgetArea, m_inspectorDock);
+        addDockWidget(Qt::BottomDockWidgetArea, m_assetBrowserDock);
+        tabifyDockWidget(m_assetBrowserDock, m_recentUploadsDock);
+        tabifyDockWidget(m_assetBrowserDock, m_outputDock);
+        m_hierarchyDock->show();
+        m_inspectorDock->show();
+        m_assetBrowserDock->show();
+        m_recentUploadsDock->show();
+        m_outputDock->show();
+        m_recentUploadsDock->raise();
+    });
     menuBar()->addMenu("&Project")->addAction("Project management — next milestone")->setEnabled(false);
     QMenu* run = menuBar()->addMenu("&Run");
     m_runSceneAction = run->addAction("Run Scene");
@@ -176,22 +208,24 @@ QDockWidget* EditorMainWindow::createInformationDock(
     explanation->setAlignment(Qt::AlignTop | Qt::AlignLeft);
     layout->addWidget(explanation);
     layout->addStretch(1);
+    dock->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable | QDockWidget::DockWidgetClosable);
     dock->setWidget(content);
     return dock;
 }
 
 void EditorMainWindow::createDockPanels()
 {
-    auto* hierarchyDock = new QDockWidget("Scene Hierarchy", this);
-    hierarchyDock->setObjectName("SceneHierarchyDock");
-    m_hierarchy = new QTreeWidget(hierarchyDock);
+    m_hierarchyDock = new QDockWidget("Scene Hierarchy", this);
+    m_hierarchyDock->setObjectName("SceneHierarchyDock");
+    m_hierarchyDock->setAllowedAreas(Qt::AllDockWidgetAreas);
+    m_hierarchy = new QTreeWidget(m_hierarchyDock);
     m_hierarchy->setHeaderLabels({"Scene Objects"});
     m_hierarchy->setRootIsDecorated(false);
     m_hierarchy->setSelectionMode(QAbstractItemView::SingleSelection);
     m_hierarchy->setEditTriggers(QAbstractItemView::EditKeyPressed |
                                  QAbstractItemView::SelectedClicked);
-    hierarchyDock->setWidget(m_hierarchy);
-    addDockWidget(Qt::LeftDockWidgetArea, hierarchyDock);
+    m_hierarchyDock->setWidget(m_hierarchy);
+    addDockWidget(Qt::LeftDockWidgetArea, m_hierarchyDock);
 
     connect(m_hierarchy, &QTreeWidget::currentItemChanged, this,
             [this](QTreeWidgetItem* current, QTreeWidgetItem*)
@@ -219,13 +253,18 @@ void EditorMainWindow::createDockPanels()
 
     m_inspectorDock = new QDockWidget("Inspector", this);
     m_inspectorDock->setObjectName("InspectorDock");
+    m_inspectorDock->setAllowedAreas(Qt::AllDockWidgetAreas);
+    m_inspectorDock->setFeatures(QDockWidget::DockWidgetMovable |
+                                 QDockWidget::DockWidgetFloatable |
+                                 QDockWidget::DockWidgetClosable);
     auto* inspector = new QWidget(m_inspectorDock);
-    auto* form = new QHBoxLayout(inspector);
-    form->setContentsMargins(10, 6, 10, 6);
-    form->setSpacing(12);
+    auto* form = new QBoxLayout(QBoxLayout::LeftToRight, inspector);
+    form->setContentsMargins(8, 4, 8, 4);
+    form->setSpacing(8);
     const std::array<QString, 7> labels = {
         "Position X", "Position Y", "Rotation", "Scale X", "Scale Y", "Width", "Height"
     };
+    std::array<QBoxLayout*, 7> fieldLayouts{};
 
     for (int i = 0; i < 7; ++i)
     {
@@ -233,12 +272,16 @@ void EditorMainWindow::createDockPanels()
         field->setRange(i >= 3 ? 0.001 : -100000.0, 100000.0);
         field->setDecimals(3);
         field->setSingleStep(i == 2 ? 5.0 : (i >= 3 ? 0.1 : 1.0));
+        field->setMinimumWidth(92);
+        field->setMaximumWidth(120);
         field->setEnabled(false);
         m_transformFields[i] = field;
         auto* fieldColumn = new QWidget(inspector);
-        auto* fieldLayout = new QVBoxLayout(fieldColumn);
+        fieldColumn->setMinimumWidth(100);
+        auto* fieldLayout = new QBoxLayout(QBoxLayout::TopToBottom, fieldColumn);
         fieldLayout->setContentsMargins(0, 0, 0, 0);
-        fieldLayout->setSpacing(3);
+        fieldLayout->setSpacing(2);
+        fieldLayouts[static_cast<size_t>(i)] = fieldLayout;
         auto* fieldLabel = new QLabel(labels[static_cast<size_t>(i)], fieldColumn);
         fieldLayout->addWidget(fieldLabel);
         fieldLayout->addWidget(field);
@@ -268,30 +311,124 @@ void EditorMainWindow::createDockPanels()
         });
     }
 
-    auto* inspectorTip = new QLabel("Select an object • drag to move • drag handles to resize", inspector);
-    inspectorTip->setWordWrap(true);
-    form->addWidget(inspectorTip, 1);
-    m_inspectorDock->setWidget(inspector);
-    m_inspectorDock->setAllowedAreas(Qt::TopDockWidgetArea | Qt::RightDockWidgetArea |
-                                     Qt::LeftDockWidgetArea);
-    m_inspectorDock->setFeatures(QDockWidget::DockWidgetMovable |
-                                 QDockWidget::DockWidgetFloatable);
-    m_inspectorDock->setMinimumHeight(105);
-    addDockWidget(Qt::TopDockWidgetArea, m_inspectorDock);
+    auto* colorColumn = new QWidget(inspector);
+    auto* colorLayout = new QBoxLayout(QBoxLayout::TopToBottom, colorColumn);
+    colorLayout->setContentsMargins(0, 0, 0, 0);
+    colorLayout->setSpacing(2);
+    colorLayout->addWidget(new QLabel("Fill Color", colorColumn));
+    m_colorButton = new QPushButton("Default", colorColumn);
+    m_colorButton->setMinimumWidth(100);
+    colorLayout->addWidget(m_colorButton);
+    form->addWidget(colorColumn);
+    connect(m_colorButton, &QPushButton::clicked, this, [this]()
+    {
+        SceneObject* object = m_document->find(m_selectedId);
+        if (!object || object->shape == QStringLiteral("sprite"))
+            return;
+        const QColor current(object->fillColor);
+        const QColor selected = QColorDialog::getColor(
+            current.isValid() ? current : QColor(QStringLiteral("#ffffff")),
+            this, QStringLiteral("Choose Object Fill Color"));
+        if (!selected.isValid())
+            return;
+        object->fillColor = selected.name(QColor::HexRgb);
+        m_document->markModified();
+        m_sceneViewport->refresh();
+        updateColorButton();
+        updateWindowTitle();
+    });
 
-    auto* assets = createInformationDock("Asset Browser", "AssetBrowserDock",
-        "Project asset import and browsing will be connected after project management.");
-    auto* output = new QDockWidget("Output", this);
-    output->setObjectName("OutputDock");
-    m_outputLog = new QPlainTextEdit(output);
+    m_inspectorDock->setWidget(inspector);
+    m_inspectorDock->setMinimumHeight(0);
+    m_inspectorDock->setMaximumHeight(112);
+    m_inspectorDock->setMaximumWidth(1100);
+    addDockWidget(Qt::TopDockWidgetArea, m_inspectorDock);
+    connect(m_inspectorDock, &QDockWidget::dockLocationChanged, this,
+            [this, form, fieldLayouts, colorLayout](Qt::DockWidgetArea area)
+    {
+        const bool vertical = area == Qt::LeftDockWidgetArea ||
+                              area == Qt::RightDockWidgetArea;
+        form->setDirection(vertical ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+        for (QBoxLayout* fieldLayout : fieldLayouts)
+            if (fieldLayout)
+                fieldLayout->setDirection(vertical ? QBoxLayout::LeftToRight
+                                                   : QBoxLayout::TopToBottom);
+        colorLayout->setDirection(vertical ? QBoxLayout::LeftToRight
+                                           : QBoxLayout::TopToBottom);
+        m_inspectorDock->setMaximumWidth(vertical ? QWIDGETSIZE_MAX : 1100);
+        m_inspectorDock->setMaximumHeight(vertical ? QWIDGETSIZE_MAX : 112);
+    });
+
+    m_assetBrowserDock = createInformationDock("Asset Browser", "AssetBrowserDock",
+        "Scene asset folder information and project asset browsing.");
+    addDockWidget(Qt::BottomDockWidgetArea, m_assetBrowserDock);
+
+    m_recentUploadsDock = new QDockWidget("Recent Uploads", this);
+    m_recentUploadsDock->setObjectName("RecentUploadsDock");
+    m_recentUploadsDock->setAllowedAreas(Qt::AllDockWidgetAreas);
+    m_recentUploadsDock->setFeatures(QDockWidget::DockWidgetMovable |
+                                     QDockWidget::DockWidgetFloatable |
+                                     QDockWidget::DockWidgetClosable);
+    m_recentUploadsList = new QListWidget(m_recentUploadsDock);
+    m_recentUploadsList->setIconSize(QSize(48, 48));
+    m_recentUploadsList->setSpacing(5);
+    m_recentUploadsList->setWordWrap(true);
+    m_recentUploadsList->setContextMenuPolicy(Qt::CustomContextMenu);
+    m_recentUploadsDock->setWidget(m_recentUploadsList);
+    addDockWidget(Qt::BottomDockWidgetArea, m_recentUploadsDock);
+    tabifyDockWidget(m_assetBrowserDock, m_recentUploadsDock);
+
+    connect(m_recentUploadsList, &QListWidget::customContextMenuRequested, this,
+            [this](const QPoint& position)
+    {
+        QListWidgetItem* item = m_recentUploadsList->itemAt(position);
+        if (!item) return;
+        QMenu menu(this);
+        QAction* removeAction = menu.addAction("Remove unused asset...");
+        if (menu.exec(m_recentUploadsList->viewport()->mapToGlobal(position)) == removeAction)
+            removeRecentUpload(item->data(Qt::UserRole).toString());
+    });
+    connect(m_recentUploadsList, &QListWidget::itemDoubleClicked, this,
+            [this](QListWidgetItem* item)
+    {
+        const QString assetPath = item->data(Qt::UserRole).toString();
+        for (const SceneObject& object : m_document->objects())
+        {
+            if (object.shape == QStringLiteral("sprite") && object.assetPath == assetPath)
+            {
+                m_selectedId = object.id;
+                refreshHierarchy();
+                selectObject(m_selectedId);
+                m_sceneViewport->setSelectedObject(m_selectedId);
+                break;
+            }
+        }
+    });
+
+    m_outputDock = new QDockWidget("Output", this);
+    m_outputDock->setObjectName("OutputDock");
+    m_outputDock->setAllowedAreas(Qt::AllDockWidgetAreas);
+    m_outputDock->setFeatures(QDockWidget::DockWidgetMovable |
+                              QDockWidget::DockWidgetFloatable |
+                              QDockWidget::DockWidgetClosable);
+    m_outputLog = new QPlainTextEdit(m_outputDock);
     m_outputLog->setReadOnly(true);
     m_outputLog->setMaximumBlockCount(2000);
     m_outputLog->setPlaceholderText("Runtime and build output will appear here.");
-    output->setWidget(m_outputLog);
-    addDockWidget(Qt::BottomDockWidgetArea, assets);
-    addDockWidget(Qt::BottomDockWidgetArea, output);
-    tabifyDockWidget(assets, output);
-    output->raise();
+    m_outputDock->setWidget(m_outputLog);
+    addDockWidget(Qt::BottomDockWidgetArea, m_outputDock);
+    tabifyDockWidget(m_assetBrowserDock, m_outputDock);
+    m_recentUploadsDock->raise();
+
+    if (m_panelsMenu)
+    {
+        m_panelsMenu->addAction(m_hierarchyDock->toggleViewAction());
+        m_panelsMenu->addAction(m_inspectorDock->toggleViewAction());
+        m_panelsMenu->addAction(m_assetBrowserDock->toggleViewAction());
+        m_panelsMenu->addAction(m_recentUploadsDock->toggleViewAction());
+        m_panelsMenu->addAction(m_outputDock->toggleViewAction());
+    }
+    updateColorButton();
     updateRuntimeActions();
 }
 
@@ -332,6 +469,7 @@ void EditorMainWindow::refreshInspector()
         m_transformFields[i]->setValue(values[static_cast<size_t>(i)]);
     }
     m_refreshingInspector = false;
+    updateColorButton();
 }
 
 void EditorMainWindow::updateWindowTitle()
@@ -369,6 +507,7 @@ void EditorMainWindow::newScene()
     m_sceneViewport->setSelectedObject(QString());
     refreshHierarchy();
     refreshInspector();
+    refreshRecentUploads();
     updateWindowTitle();
     statusBar()->showMessage("New scene created.", 3000);
 }
@@ -391,6 +530,7 @@ void EditorMainWindow::openScene()
     m_sceneViewport->setSelectedObject(QString());
     refreshHierarchy();
     refreshInspector();
+    refreshRecentUploads();
     updateWindowTitle();
     statusBar()->showMessage("Scene loaded.", 3000);
 }
@@ -426,6 +566,7 @@ bool EditorMainWindow::saveSceneAs()
         return false;
     }
 
+    refreshRecentUploads();
     updateWindowTitle();
     statusBar()->showMessage("Scene saved.", 3000);
     return true;
@@ -512,7 +653,142 @@ void EditorMainWindow::importSprite()
     selectObject(m_selectedId);
     m_sceneViewport->setSelectedObject(m_selectedId);
     updateWindowTitle();
+    refreshRecentUploads();
     statusBar()->showMessage("Sprite imported and added to the scene.", 5000);
+}
+
+bool EditorMainWindow::resolveSceneAssetPath(const QString& relativePath,
+                                                   QString* absolutePath) const
+{
+    if (!m_document || m_document->filePath().isEmpty() || absolutePath == nullptr ||
+        !relativePath.startsWith(QStringLiteral("Assets/")) ||
+        relativePath.contains(QLatin1Char('\\')) || relativePath.contains(QLatin1Char(':')))
+        return false;
+
+    const QStringList components = relativePath.split(QLatin1Char('/'));
+    if (components.contains(QStringLiteral("..")) ||
+        QDir::cleanPath(relativePath) != relativePath)
+        return false;
+
+    const QString sceneDirectory = QFileInfo(m_document->filePath()).absolutePath();
+    const QString canonicalScene = QFileInfo(sceneDirectory).canonicalFilePath();
+    const QString canonicalAssets = QFileInfo(QDir(sceneDirectory).filePath(
+        QStringLiteral("Assets"))).canonicalFilePath();
+    const QString canonicalTarget = QFileInfo(QDir(sceneDirectory).filePath(
+        relativePath)).canonicalFilePath();
+    if (canonicalScene.isEmpty() || canonicalAssets.isEmpty() || canonicalTarget.isEmpty())
+        return false;
+
+    const QString separator = QDir::separator();
+    const auto sensitivity =
+#ifdef Q_OS_WIN
+        Qt::CaseInsensitive;
+#else
+        Qt::CaseSensitive;
+#endif
+    if (!canonicalAssets.startsWith(canonicalScene + separator, sensitivity) ||
+        !canonicalTarget.startsWith(canonicalAssets + separator, sensitivity) ||
+        !QFileInfo(canonicalTarget).isFile())
+        return false;
+
+    *absolutePath = canonicalTarget;
+    return true;
+}
+
+void EditorMainWindow::refreshRecentUploads()
+{
+    if (!m_recentUploadsList)
+        return;
+    m_recentUploadsList->clear();
+
+    if (!m_document || m_document->filePath().isEmpty())
+    {
+        auto* empty = new QListWidgetItem("Save this scene to view its Assets folder.");
+        empty->setFlags(Qt::NoItemFlags);
+        m_recentUploadsList->addItem(empty);
+        return;
+    }
+
+    const QString assetsPath = QDir(QFileInfo(m_document->filePath()).absolutePath())
+        .filePath(QStringLiteral("Assets"));
+    QDir assets(assetsPath);
+    if (!assets.exists())
+    {
+        auto* empty = new QListWidgetItem("No uploaded images yet.");
+        empty->setFlags(Qt::NoItemFlags);
+        m_recentUploadsList->addItem(empty);
+        return;
+    }
+
+    const QStringList filters = {
+        "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif", "*.webp"
+    };
+    const QFileInfoList files = assets.entryInfoList(
+        filters, QDir::Files | QDir::NoSymLinks, QDir::Time);
+    if (files.isEmpty())
+    {
+        auto* empty = new QListWidgetItem("No uploaded images yet.");
+        empty->setFlags(Qt::NoItemFlags);
+        m_recentUploadsList->addItem(empty);
+        return;
+    }
+
+    for (const QFileInfo& info : files)
+    {
+        QImageReader reader(info.absoluteFilePath());
+        reader.setAutoTransform(true);
+        const QImage image = reader.read();
+        QIcon icon;
+        QString dimensions = QStringLiteral("Image preview unavailable");
+        if (!image.isNull())
+        {
+            icon = QIcon(QPixmap::fromImage(image.scaled(
+                64, 64, Qt::KeepAspectRatio, Qt::SmoothTransformation)));
+            dimensions = QStringLiteral("%1 × %2").arg(image.width()).arg(image.height());
+        }
+        const QString label = QStringLiteral("%1\n%2 • %3 KB")
+            .arg(info.fileName(), dimensions)
+            .arg((info.size() + 1023) / 1024);
+        auto* item = new QListWidgetItem(icon, label);
+        item->setToolTip(info.absoluteFilePath());
+        item->setData(Qt::UserRole, QStringLiteral("Assets/") + info.fileName());
+        m_recentUploadsList->addItem(item);
+    }
+}
+
+void EditorMainWindow::removeRecentUpload(const QString& relativePath)
+{
+    for (const SceneObject& object : m_document->objects())
+    {
+        if (object.shape == QStringLiteral("sprite") && object.assetPath == relativePath)
+        {
+            QMessageBox::information(this, "Asset is still in use",
+                "This image is referenced by a scene object. Delete that sprite reference first.");
+            return;
+        }
+    }
+
+    QString absolutePath;
+    if (!resolveSceneAssetPath(relativePath, &absolutePath))
+    {
+        QMessageBox::warning(this, "Cannot remove asset",
+            "The selected file is not a regular file inside this scene's Assets folder.");
+        return;
+    }
+    if (QMessageBox::question(this, "Remove Asset",
+        QStringLiteral("Permanently remove %1 from this scene's Assets folder?")
+            .arg(QFileInfo(absolutePath).fileName()),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+        return;
+
+    if (!QFile::remove(absolutePath))
+    {
+        QMessageBox::warning(this, "Could not remove asset",
+            "The image file could not be deleted. Check file permissions and try again.");
+        return;
+    }
+    refreshRecentUploads();
+    statusBar()->showMessage("Unused asset removed.", 4000);
 }
 
 void EditorMainWindow::deleteSelectedObject()
@@ -520,12 +796,86 @@ void EditorMainWindow::deleteSelectedObject()
     if (m_selectedId.isEmpty())
         return;
 
+    const SceneObject* selected = m_document->find(m_selectedId);
+    if (!selected)
+        return;
+
+    const QString assetPath = selected->shape == QStringLiteral("sprite")
+        ? selected->assetPath : QString();
+    bool sharedAsset = false;
+    if (!assetPath.isEmpty())
+    {
+        for (const SceneObject& object : m_document->objects())
+        {
+            if (object.id != m_selectedId && object.shape == QStringLiteral("sprite") &&
+                object.assetPath == assetPath)
+            {
+                sharedAsset = true;
+                break;
+            }
+        }
+    }
+
+    bool removeAssetFile = false;
+    QString absoluteAssetPath;
+    if (!assetPath.isEmpty() && sharedAsset)
+    {
+        statusBar()->showMessage("The image file is kept because another sprite still uses it.", 6000);
+    }
+    else if (!assetPath.isEmpty() && resolveSceneAssetPath(assetPath, &absoluteAssetPath))
+    {
+        removeAssetFile = QMessageBox::question(this, "Delete Sprite",
+            "Delete this sprite from the scene and also remove its unused copied image from Assets?",
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
+    }
+    else if (!assetPath.isEmpty())
+    {
+        statusBar()->showMessage("Sprite removed from the scene; its image file was kept because it is outside the managed Assets folder.", 6000);
+    }
+
     m_document->removeObject(m_selectedId);
     m_selectedId.clear();
     m_sceneViewport->setSelectedObject(QString());
     refreshHierarchy();
     refreshInspector();
+
+    if (removeAssetFile && !QFile::remove(absoluteAssetPath))
+    {
+        QMessageBox::warning(this, "Could not remove sprite image",
+            "The sprite object was deleted, but its copied image could not be removed from Assets.");
+    }
+    refreshRecentUploads();
     updateWindowTitle();
+}
+
+void EditorMainWindow::updateColorButton()
+{
+    if (!m_colorButton)
+        return;
+    const SceneObject* object = m_document ? m_document->find(m_selectedId) : nullptr;
+    const bool editable = object != nullptr && object->shape != QStringLiteral("sprite");
+    m_colorButton->setEnabled(editable);
+    if (!editable)
+    {
+        m_colorButton->setText("Default");
+        m_colorButton->setStyleSheet(QString());
+        return;
+    }
+
+    const QColor color(object->fillColor);
+    if (!color.isValid())
+    {
+        m_colorButton->setText("Default");
+        m_colorButton->setStyleSheet(QString());
+    }
+    else
+    {
+        m_colorButton->setText(color.name(QColor::HexRgb).toUpper());
+        m_colorButton->setStyleSheet(QStringLiteral(
+            "QPushButton { background-color: %1; color: %2; padding: 3px; }")
+            .arg(color.name(QColor::HexRgb),
+                 color.lightness() < 128 ? QStringLiteral("#FFFFFF") : QStringLiteral("#000000")));
+    }
 }
 
 QString EditorMainWindow::resolveRuntimeExecutable() const
