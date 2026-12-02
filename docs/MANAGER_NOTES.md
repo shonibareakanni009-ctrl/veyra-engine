@@ -122,7 +122,7 @@ Phase 2 implementation is advanced. Phase 2 is not complete until the open accep
 
 Akanni asked Aether to begin work on all five owner-reported issues. Changes are being developed on `fix/editor-assets-colors-runtime-sprites`; `main` remains untouched.
 
-- #4 resize defect: identified the unset `m_resizeTransform` snapshot and corrected the pointer transform at resize start. CI and owner visual acceptance remain pending.
+- #4 resize defect: identified the unset `m_resizeTransform` snapshot, corrected the coordinate transform, and changed position updates to be start-relative rather than cumulatively added. Added a Qt GUI regression test for all eight handles and rotated/non-uniformly-scaled resize. CI and owner visual acceptance remain pending.
 - #5 editor panels: compact responsive Inspector layout, all-side dock areas, independent View → Panels actions, Reset Layout, and QSettings layout persistence are added.
 - #6 assets: Recent Uploads now reads the scene-local Assets folder with thumbnails and metadata. Delete flows protect shared references and constrain file removal to canonical files under Assets.
 - #7 colors: optional v1-compatible `fillColor` is serialized and validated in editor/runtime scene models; editor picker and runtime vertex colors are wired.
