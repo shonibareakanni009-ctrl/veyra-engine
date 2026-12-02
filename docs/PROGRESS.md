@@ -104,3 +104,13 @@ This tracker separates implementation, automated verification, and owner-side ma
 - Offline update application is **not yet implemented**. The existing updater remains a signed-manifest verifier/stager. The next implementation must add the offline bundle format, safe extraction, transactional apply/rollback, and a user-facing updater workflow.
 - Before production offline bundles can be accepted, a release signing key pair must be provisioned securely: the private key stays offline/outside GitHub, and only its public key is installed as the updater trust root. Executable Authenticode signing remains deferred; manifest/package authenticity is still required.
 
+
+
+## 2026-12-02 offline updater apply-engine kickoff
+
+- Confirmed the existing updater is still a verifier/stager only; it does not extract or apply updates.
+- Added and pushed the transactional apply-engine plan before implementation: [OFFLINE_UPDATER_APPLY_IMPLEMENTATION_PLAN.md](OFFLINE_UPDATER_APPLY_IMPLEMENTATION_PLAN.md).
+- Defined updater phases: Phase 0 verification foundation (existing), Phase 1 transactional apply engine (starting now), Phase 2 standalone updater experience, Phase 3 installer/editor integration, and Phase 4 release readiness.
+- Selected ZIP as the only supported offline payload archive. The implementation will use libarchive 3.8.11 pinned to upstream commit 03036ffa409a2aa1c5bbad35be2202641a040fda; the upstream release tag is maintainer-signature verified. The reader will explicitly enable ZIP only and reject unsupported entry types and unsafe paths.
+- Phase 1 acceptance requires a valid bundle to update a temporary Veyra installation, tampered or unsafe bundles to be rejected before modification, and injected apply failures to restore the original files without touching external user data.
+- No production private release key will be stored in GitHub. Tests will use ephemeral test-only keys. Authenticode signing remains deferred.
