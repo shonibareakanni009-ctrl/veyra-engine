@@ -26,16 +26,26 @@ void printUsage(const char* executable)
 
 int runRuntime(const std::filesystem::path& scenePath)
 {
+    std::error_code pathError;
+    const std::filesystem::path absoluteScenePath =
+        std::filesystem::absolute(scenePath, pathError);
+    if (pathError)
+    {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Could not resolve scene path: %s",
+                     pathError.message().c_str());
+        return 2;
+    }
+
     Veyra::Runtime::SceneDocument scene;
     std::string error;
-    if (!Veyra::Runtime::SceneDocument::loadFromFile(scenePath, scene, &error))
+    if (!Veyra::Runtime::SceneDocument::loadFromFile(absoluteScenePath, scene, &error))
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Scene load failed: %s", error.c_str());
         return 2;
     }
 
     const Veyra::Runtime::SceneGeometry geometry =
-        Veyra::Runtime::buildSceneGeometry(scene, 32U, scenePath.parent_path());
+        Veyra::Runtime::buildSceneGeometry(scene, 32U, absoluteScenePath.parent_path());
     const auto spriteCount = static_cast<std::size_t>(std::count_if(
         geometry.batches.begin(), geometry.batches.end(),
         [](const Veyra::Runtime::SceneDrawBatch& batch)
@@ -72,7 +82,7 @@ int runRuntime(const std::filesystem::path& scenePath)
         return 5;
     }
 
-    SDL_Log("Loaded scene: %s", scenePath.string().c_str());
+    SDL_Log("Loaded scene: %s", absoluteScenePath.string().c_str());
     SDL_Log("Validated scene objects: %zu", scene.objects().size());
     SDL_Log("Rendered scene geometry vertices: %zu", geometry.vertices.size());
     SDL_Log("Sprite draw batches: %zu", spriteCount);
