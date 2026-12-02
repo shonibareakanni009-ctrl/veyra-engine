@@ -19,6 +19,9 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QIcon>
+#include <QPixmap>
+#include <QSize>
 #include <QDoubleSpinBox>
 #include <QFileDialog>
 #include <QFormLayout>
