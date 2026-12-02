@@ -12,6 +12,7 @@
 #include <QAction>
 #include <QBoxLayout>
 #include <QColorDialog>
+#include <QColor>
 #include <QCoreApplication>
 #include <QCloseEvent>
 #include <QDockWidget>
@@ -569,6 +570,7 @@ bool EditorMainWindow::saveSceneAs()
         return false;
     }
 
+    refreshRecentUploads();
     refreshRecentUploads();
     updateWindowTitle();
     statusBar()->showMessage("Scene saved.", 3000);
