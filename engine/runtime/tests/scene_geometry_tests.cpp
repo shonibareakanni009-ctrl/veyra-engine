@@ -53,6 +53,8 @@ void testPrimitiveCountsAndSpritesWithoutProjectPath()
     check(geometry.vertices.size() == 20U, "rectangle, 12-segment circle, and triangle vertices generated");
     check(geometry.indices.size() == 45U, "primitive triangle indices generated");
     check(geometry.vertices.size() > 0U, "visible primitives produce geometry");
+    check(geometry.batches.size() == 3U, "three primitive draw batches remain without an asset directory");
+    check(geometry.warnings.size() == 1U, "missing sprite asset is reported without stopping primitive geometry");
 }
 
 void testWorldCoordinatesAndRotation()
