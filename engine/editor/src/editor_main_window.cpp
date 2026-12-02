@@ -571,7 +571,6 @@ bool EditorMainWindow::saveSceneAs()
     }
 
     refreshRecentUploads();
-    refreshRecentUploads();
     updateWindowTitle();
     statusBar()->showMessage("Scene saved.", 3000);
     return true;
