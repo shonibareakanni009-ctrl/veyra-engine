@@ -137,3 +137,21 @@ This tracker separates implementation, automated verification, and owner-side ma
 
 - **Aether** refreshed the overall status summary in this file and the Phase 2 snapshot in `docs/ROADMAP.md` so headers and tables matched verified implementation and open acceptance gates through 2026-12-02.
 - No new acceptance results were claimed. Pending CI and owner visual checks remain marked pending.
+
+
+## 2026-12-02 owner editor/runtime test feedback
+
+- Owner confirmed the current runtime is working, but the detailed primitive-by-primitive renderer checklist has not yet been recorded; the Phase 2 visual acceptance table remains open until those checks are reported.
+- Owner reported a viewport resize failure. The initial screenshot showed X=0, Y=0, width=100, height=100; after the resize attempt the Inspector showed X=6480, Y=21, width=10, height=201, with the object no longer visible. Source inspection found that `mousePressEvent` computes the starting local pointer position but does not assign the starting object transform to `m_resizeTransform`; `mouseMoveEvent` then converts the pointer with that default transform. This causes a screen/local coordinate-space mismatch. Fix is tracked in #undefined.
+- Owner requested a more compact Inspector, side docking, and hide/show controls for all editor panels. The current Inspector is a horizontal top dock with unused space; dock visibility actions and a central panel menu need to be added. Tracked in #undefined.
+- Imported sprite files are copied into the scene `Assets/` directory, but deleting a sprite object currently removes only the scene object record. A toggleable Recent Uploads panel and reference-safe asset deletion workflow are requested. Tracked in #undefined.
+- Per-object color editing and scene persistence are not implemented in the current object model. Tracked in #undefined.
+- Runtime sprite texture rendering is intentionally unsupported in the current geometry-only renderer; sprites are skipped and logged. This is a planned later asset-rendering milestone and is now explicitly tracked in #undefined.
+
+### GitHub follow-up tasks
+
+- #undefined [Fix resize-handle coordinate-space mismatch in the 2D viewport](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/4)
+- #undefined [Improve editor dock layout and add a View > Panels visibility menu](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/5)
+- #undefined [Add a toggleable Recent Uploads panel and safe sprite asset deletion](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/6)
+- #undefined [Add per-object color editing and persist colors in scene files](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/7)
+- #undefined [Implement native runtime texture rendering for imported sprite objects](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/8)
