@@ -29,7 +29,7 @@ QTransform objectTransform(const Veyra::SceneViewport& viewport,
     return transform;
 }
 
-void sendMouse(QApplication& application, QWidget& widget,
+void sendMouse(QWidget& widget,
                QEvent::Type type, const QPointF& position,
                Qt::MouseButton button, Qt::MouseButtons buttons)
 {
@@ -87,7 +87,7 @@ void SceneViewportTests::allEightResizeHandlesStayAnchoredWithoutCumulativeDrift
             sy == 0 ? 0.0 : (expectedHeight - 100.0) * sy / 2.0);
         const QPointF screenShift = transform.map(localShift) - transform.map(QPointF(0, 0));
 
-        sendMouse(*qApp, viewport, QEvent::MouseButtonPress,
+        sendMouse(viewport, QEvent::MouseButtonPress,
                   startScreen, Qt::LeftButton, Qt::LeftButton);
         sendMouse(*qApp, viewport, QEvent::MouseMove,
                   firstScreen, Qt::NoButton, Qt::LeftButton);
@@ -127,7 +127,6 @@ void SceneViewportTests::rotatedNonUniformlyScaledResizeUsesOriginalTransform()
     QApplication::processEvents();
     viewport.setSelectedObject(object.id);
 
-    constexpr int handle = 4; // Bottom-right corner.
     const QTransform transform = objectTransform(viewport, object);
     const QPointF startLocal(object.width / 2.0, object.height / 2.0);
     const QPointF startScreen = transform.map(startLocal);
