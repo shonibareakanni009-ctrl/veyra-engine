@@ -1,25 +1,29 @@
 /**
  * @file runtime_renderer.cpp
- * @brief Initializes bgfx on the SDL3 Win32 window and submits one static scene mesh.
+ * @brief SDL3-window-backed bgfx renderer for colored primitives and image sprites.
  */
 #define WIN32_LEAN_AND_MEAN
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <wincodec.h>
+#include <wrl/client.h>
 
 #include "runtime_renderer.h"
 
 #include <SDL3/SDL.h>
 #include <bgfx/bgfx.h>
-#include "embedded_shaders.h"
+#include "veyra_embedded_shaders.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
+#include <filesystem>
 #include <limits>
 #include <string>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace Veyra::Runtime
@@ -28,6 +32,8 @@ namespace
 {
 constexpr bgfx::ViewId SceneView = 0;
 constexpr std::uint32_t ClearColor = 0x20222AFFU;
+constexpr std::uint32_t MaximumImagePixels = 64U * 1024U * 1024U;
+constexpr UINT MaximumImageDimension = 16384U;
 
 struct GpuVertex
 {
@@ -35,6 +41,25 @@ struct GpuVertex
     float y;
     float z;
     std::uint32_t color;
+    float u;
+    float v;
+};
+
+struct ComApartment
+{
+    HRESULT result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    bool ownsInitialization = SUCCEEDED(result);
+
+    ~ComApartment()
+    {
+        if (ownsInitialization)
+            CoUninitialize();
+    }
+
+    bool available() const
+    {
+        return SUCCEEDED(result) || result == RPC_E_CHANGED_MODE;
+    }
 };
 
 bgfx::VertexLayout makeVertexLayout()
@@ -43,6 +68,7 @@ bgfx::VertexLayout makeVertexLayout()
     layout.begin()
         .add(bgfx::Attrib::Position, 3U, bgfx::AttribType::Float)
         .add(bgfx::Attrib::Color0, 4U, bgfx::AttribType::Uint8, true)
+        .add(bgfx::Attrib::TexCoord0, 2U, bgfx::AttribType::Float)
         .end();
     return layout;
 }
@@ -53,18 +79,127 @@ bool setError(std::string* error, const std::string& value)
         *error = value;
     return false;
 }
+
+void addWarning(std::vector<std::string>* warnings, const std::string& value)
+{
+    if (warnings != nullptr)
+        warnings->push_back(value);
+}
+
+bool decodeImage(const std::filesystem::path& imagePath,
+                 std::vector<std::uint8_t>& pixels,
+                 std::uint16_t& width,
+                 std::uint16_t& height,
+                 std::string& error)
+{
+    using Microsoft::WRL::ComPtr;
+
+    ComApartment apartment;
+    if (!apartment.available())
+    {
+        error = "Windows Imaging Component could not initialize COM for image decoding.";
+        return false;
+    }
+
+    ComPtr<IWICImagingFactory> factory;
+    HRESULT result = CoCreateInstance(CLSID_WICImagingFactory, nullptr,
+        CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
+    if (FAILED(result))
+    {
+        error = "Could not create the Windows Imaging Component factory.";
+        return false;
+    }
+
+    ComPtr<IWICBitmapDecoder> decoder;
+    result = factory->CreateDecoderFromFilename(imagePath.c_str(), nullptr, GENERIC_READ,
+        WICDecodeMetadataCacheOnLoad, &decoder);
+    if (FAILED(result))
+    {
+        error = "The sprite image format is not supported or the image cannot be opened: " +
+                imagePath.string();
+        return false;
+    }
+
+    ComPtr<IWICBitmapFrameDecode> frame;
+    result = decoder->GetFrame(0U, &frame);
+    if (FAILED(result))
+    {
+        error = "Could not read the first frame of sprite image: " + imagePath.string();
+        return false;
+    }
+
+    UINT sourceWidth = 0U;
+    UINT sourceHeight = 0U;
+    result = frame->GetSize(&sourceWidth, &sourceHeight);
+    if (FAILED(result) || sourceWidth == 0U || sourceHeight == 0U ||
+        sourceWidth > MaximumImageDimension || sourceHeight > MaximumImageDimension ||
+        static_cast<std::uint64_t>(sourceWidth) * sourceHeight > MaximumImagePixels)
+    {
+        error = "Sprite dimensions exceed the runtime safety limits: " + imagePath.string();
+        return false;
+    }
+
+    ComPtr<IWICFormatConverter> converter;
+    result = factory->CreateFormatConverter(&converter);
+    if (FAILED(result))
+    {
+        error = "Could not create a pixel-format converter for sprite: " + imagePath.string();
+        return false;
+    }
+
+    result = converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppRGBA,
+        WICBitmapDitherTypeNone, nullptr, 0.0, WICBitmapPaletteTypeCustom);
+    if (FAILED(result))
+    {
+        error = "Could not convert sprite to 32-bit RGBA pixels: " + imagePath.string();
+        return false;
+    }
+
+    const std::uint64_t byteCount =
+        static_cast<std::uint64_t>(sourceWidth) * sourceHeight * 4U;
+    if (byteCount > std::numeric_limits<UINT>::max())
+    {
+        error = "Sprite image is too large for the runtime texture upload path.";
+        return false;
+    }
+
+    pixels.resize(static_cast<std::size_t>(byteCount));
+    const UINT stride = sourceWidth * 4U;
+    result = converter->CopyPixels(nullptr, stride, static_cast<UINT>(byteCount), pixels.data());
+    if (FAILED(result))
+    {
+        pixels.clear();
+        error = "Could not decode sprite pixels: " + imagePath.string();
+        return false;
+    }
+
+    width = static_cast<std::uint16_t>(sourceWidth);
+    height = static_cast<std::uint16_t>(sourceHeight);
+    error.clear();
+    return true;
+}
 } // namespace
 
 struct RuntimeRenderer::Impl
 {
+    struct DrawBatch
+    {
+        std::uint32_t firstIndex = 0U;
+        std::uint32_t indexCount = 0U;
+        bgfx::TextureHandle texture = BGFX_INVALID_HANDLE;
+    };
+
     bgfx::ProgramHandle program = BGFX_INVALID_HANDLE;
     bgfx::VertexBufferHandle vertexBuffer = BGFX_INVALID_HANDLE;
     bgfx::IndexBufferHandle indexBuffer = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle sampler = BGFX_INVALID_HANDLE;
+    bgfx::TextureHandle whiteTexture = BGFX_INVALID_HANDLE;
     bgfx::VertexLayout vertexLayout;
+    std::vector<bgfx::TextureHandle> ownedTextures;
+    std::vector<DrawBatch> batches;
     bool initialized = false;
     int lastWidth = 0;
     int lastHeight = 0;
-    std::uint32_t indexCount = 0;
     bgfx::SwapChain swapChain;
 };
 
@@ -78,7 +213,8 @@ RuntimeRenderer::~RuntimeRenderer()
 }
 
 bool RuntimeRenderer::initialize(SDL_Window* window, const SceneGeometry& geometry,
-                                 std::string* error)
+                                 std::string* error,
+                                 std::vector<std::string>* warnings)
 {
     if (m_impl->initialized)
         return setError(error, "The runtime renderer has already been initialized.");
@@ -114,10 +250,12 @@ bool RuntimeRenderer::initialize(SDL_Window* window, const SceneGeometry& geomet
     m_impl->lastHeight = height;
     m_impl->vertexLayout = makeVertexLayout();
 
-    const bgfx::Memory* vertexShaderMemory =
-        bgfx::makeRef(EmbeddedShaders::VertexShaderDxbc.data(), static_cast<std::uint32_t>(EmbeddedShaders::VertexShaderDxbc.size()));
-    const bgfx::Memory* fragmentShaderMemory =
-        bgfx::makeRef(EmbeddedShaders::FragmentShaderDxbc.data(), static_cast<std::uint32_t>(EmbeddedShaders::FragmentShaderDxbc.size()));
+    const bgfx::Memory* vertexShaderMemory = bgfx::makeRef(
+        EmbeddedShaders::VertexShaderDxbc.data(),
+        static_cast<std::uint32_t>(EmbeddedShaders::VertexShaderDxbc.size()));
+    const bgfx::Memory* fragmentShaderMemory = bgfx::makeRef(
+        EmbeddedShaders::FragmentShaderDxbc.data(),
+        static_cast<std::uint32_t>(EmbeddedShaders::FragmentShaderDxbc.size()));
     const bgfx::ShaderHandle vertexShader = bgfx::createShader(vertexShaderMemory);
     const bgfx::ShaderHandle fragmentShader = bgfx::createShader(fragmentShaderMemory);
     if (!bgfx::isValid(vertexShader) || !bgfx::isValid(fragmentShader))
@@ -135,8 +273,26 @@ bool RuntimeRenderer::initialize(SDL_Window* window, const SceneGeometry& geomet
         return setError(error, "bgfx could not link the embedded scene shaders.");
     }
 
+    m_impl->sampler = bgfx::createUniform("s_texColor", bgfx::UniformType::Sampler);
+    if (!bgfx::isValid(m_impl->sampler))
+    {
+        shutdown();
+        return setError(error, "bgfx could not create the sprite texture sampler.");
+    }
+
+    const std::uint8_t whitePixel[4] = {255U, 255U, 255U, 255U};
+    m_impl->whiteTexture = bgfx::createTexture2D(
+        1U, 1U, false, 1U, bgfx::TextureFormat::RGBA8, BGFX_TEXTURE_NONE,
+        bgfx::copy(whitePixel, sizeof(whitePixel)));
+    if (!bgfx::isValid(m_impl->whiteTexture))
+    {
+        shutdown();
+        return setError(error, "bgfx could not create the default white texture.");
+    }
+
     if (geometry.vertices.size() > std::numeric_limits<std::uint32_t>::max() / sizeof(GpuVertex) ||
-        geometry.indices.size() > std::numeric_limits<std::uint32_t>::max() / sizeof(std::uint32_t))
+        geometry.indices.size() > std::numeric_limits<std::uint32_t>::max() / sizeof(std::uint32_t) ||
+        geometry.indices.size() > std::numeric_limits<std::uint32_t>::max())
     {
         shutdown();
         return setError(error, "Scene geometry is too large for bgfx's buffer-size limits.");
@@ -147,7 +303,7 @@ bool RuntimeRenderer::initialize(SDL_Window* window, const SceneGeometry& geomet
         std::vector<GpuVertex> vertices;
         vertices.reserve(geometry.vertices.size());
         for (const GeometryVertex& vertex : geometry.vertices)
-            vertices.push_back({vertex.x, vertex.y, 0.0F, vertex.rgba});
+            vertices.push_back({vertex.x, vertex.y, 0.0F, vertex.rgba, vertex.u, vertex.v});
 
         const std::uint32_t vertexBytes =
             static_cast<std::uint32_t>(vertices.size() * sizeof(GpuVertex));
@@ -162,7 +318,52 @@ bool RuntimeRenderer::initialize(SDL_Window* window, const SceneGeometry& geomet
             shutdown();
             return setError(error, "bgfx could not upload the scene geometry buffers.");
         }
-        m_impl->indexCount = static_cast<std::uint32_t>(geometry.indices.size());
+    }
+
+    std::unordered_map<std::wstring, bgfx::TextureHandle> textureCache;
+    for (const SceneDrawBatch& sourceBatch : geometry.batches)
+    {
+        if (sourceBatch.indexCount == 0U)
+            continue;
+
+        bgfx::TextureHandle texture = m_impl->whiteTexture;
+        if (!sourceBatch.texturePath.empty())
+        {
+            const std::wstring key = sourceBatch.texturePath.native();
+            const auto cached = textureCache.find(key);
+            if (cached != textureCache.end())
+            {
+                texture = cached->second;
+            }
+            else
+            {
+                std::vector<std::uint8_t> pixels;
+                std::uint16_t imageWidth = 0U;
+                std::uint16_t imageHeight = 0U;
+                std::string imageError;
+                if (!decodeImage(sourceBatch.texturePath, pixels,
+                                 imageWidth, imageHeight, imageError))
+                {
+                    addWarning(warnings, imageError);
+                    continue;
+                }
+
+                const std::uint32_t byteCount = static_cast<std::uint32_t>(pixels.size());
+                texture = bgfx::createTexture2D(
+                    imageWidth, imageHeight, false, 1U, bgfx::TextureFormat::RGBA8,
+                    BGFX_TEXTURE_NONE, bgfx::copy(pixels.data(), byteCount));
+                if (!bgfx::isValid(texture))
+                {
+                    addWarning(warnings, "bgfx could not upload sprite texture: " +
+                                          sourceBatch.texturePath.string());
+                    continue;
+                }
+                textureCache.emplace(key, texture);
+                m_impl->ownedTextures.push_back(texture);
+            }
+        }
+
+        m_impl->batches.push_back({sourceBatch.firstIndex, sourceBatch.indexCount, texture});
     }
 
     bgfx::setViewName(SceneView, "Veyra 2D Scene");
@@ -216,20 +417,24 @@ void RuntimeRenderer::render(int pixelWidth, int pixelHeight)
     };
     bgfx::setViewTransform(SceneView, view, projection);
 
-    if (m_impl->indexCount > 0U &&
-        bgfx::isValid(m_impl->vertexBuffer) &&
-        bgfx::isValid(m_impl->indexBuffer) &&
-        bgfx::isValid(m_impl->program))
+    for (const Impl::DrawBatch& batch : m_impl->batches)
     {
+        if (!bgfx::isValid(batch.texture) ||
+            !bgfx::isValid(m_impl->vertexBuffer) ||
+            !bgfx::isValid(m_impl->indexBuffer) ||
+            !bgfx::isValid(m_impl->program))
+            continue;
+
+        bgfx::setTexture(0U, m_impl->sampler, batch.texture);
         bgfx::setVertexBuffer(0U, m_impl->vertexBuffer);
-        bgfx::setIndexBuffer(m_impl->indexBuffer, 0U, m_impl->indexCount);
-        bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_MSAA);
+        bgfx::setIndexBuffer(m_impl->indexBuffer, batch.firstIndex, batch.indexCount);
+        bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A |
+                       BGFX_STATE_MSAA | BGFX_STATE_BLEND_ALPHA);
         bgfx::submit(SceneView, m_impl->program);
     }
-    else
-    {
+
+    if (m_impl->batches.empty())
         bgfx::touch(SceneView);
-    }
     bgfx::frame();
 }
 
@@ -238,13 +443,21 @@ void RuntimeRenderer::shutdown() noexcept
     if (!m_impl || !m_impl->initialized)
         return;
 
+    for (const bgfx::TextureHandle texture : m_impl->ownedTextures)
+        if (bgfx::isValid(texture)) bgfx::destroy(texture);
+    m_impl->ownedTextures.clear();
+    if (bgfx::isValid(m_impl->whiteTexture)) bgfx::destroy(m_impl->whiteTexture);
+    if (bgfx::isValid(m_impl->sampler)) bgfx::destroy(m_impl->sampler);
     if (bgfx::isValid(m_impl->indexBuffer)) bgfx::destroy(m_impl->indexBuffer);
     if (bgfx::isValid(m_impl->vertexBuffer)) bgfx::destroy(m_impl->vertexBuffer);
     if (bgfx::isValid(m_impl->program)) bgfx::destroy(m_impl->program);
+
+    m_impl->whiteTexture = BGFX_INVALID_HANDLE;
+    m_impl->sampler = BGFX_INVALID_HANDLE;
     m_impl->indexBuffer = BGFX_INVALID_HANDLE;
     m_impl->vertexBuffer = BGFX_INVALID_HANDLE;
     m_impl->program = BGFX_INVALID_HANDLE;
-    m_impl->indexCount = 0U;
+    m_impl->batches.clear();
     bgfx::shutdown();
     m_impl->initialized = false;
 }
