@@ -9,11 +9,20 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace Veyra::Updater
 {
+struct PayloadFile
+{
+    std::string path;
+    std::uint64_t sizeBytes = 0;
+    std::array<std::uint8_t, 32> sha256{};
+};
+
 struct ReleaseManifest
 {
+    std::vector<PayloadFile> files;
     std::string keyId;
     std::string version;
     std::string channel;
