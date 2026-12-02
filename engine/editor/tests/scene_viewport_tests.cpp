@@ -89,9 +89,9 @@ void SceneViewportTests::allEightResizeHandlesStayAnchoredWithoutCumulativeDrift
 
         sendMouse(viewport, QEvent::MouseButtonPress,
                   startScreen, Qt::LeftButton, Qt::LeftButton);
-        sendMouse(*qApp, viewport, QEvent::MouseMove,
+        sendMouse(viewport, QEvent::MouseMove,
                   firstScreen, Qt::NoButton, Qt::LeftButton);
-        sendMouse(*qApp, viewport, QEvent::MouseMove,
+        sendMouse(viewport, QEvent::MouseMove,
                   finalScreen, Qt::NoButton, Qt::LeftButton);
 
         QVERIFY2(near(object.width, expectedWidth),
@@ -103,7 +103,7 @@ void SceneViewportTests::allEightResizeHandlesStayAnchoredWithoutCumulativeDrift
         QVERIFY2(near(object.y, -11.0 - screenShift.y()),
                  qPrintable(QString("Handle %1 drifted on Y").arg(handle)));
 
-        sendMouse(*qApp, viewport, QEvent::MouseButtonRelease,
+        sendMouse(viewport, QEvent::MouseButtonRelease,
                   finalScreen, Qt::LeftButton, Qt::NoButton);
         viewport.close();
     }
@@ -139,11 +139,11 @@ void SceneViewportTests::rotatedNonUniformlyScaledResizeUsesOriginalTransform()
                              (expectedHeight - 80.0) / 2.0);
     const QPointF screenShift = transform.map(localShift) - transform.map(QPointF(0, 0));
 
-    sendMouse(*qApp, viewport, QEvent::MouseButtonPress,
+    sendMouse(viewport, QEvent::MouseButtonPress,
               startScreen, Qt::LeftButton, Qt::LeftButton);
-    sendMouse(*qApp, viewport, QEvent::MouseMove,
+    sendMouse(viewport, QEvent::MouseMove,
               firstScreen, Qt::NoButton, Qt::LeftButton);
-    sendMouse(*qApp, viewport, QEvent::MouseMove,
+    sendMouse(viewport, QEvent::MouseMove,
               finalScreen, Qt::NoButton, Qt::LeftButton);
 
     QVERIFY(near(object.width, expectedWidth));
@@ -151,7 +151,7 @@ void SceneViewportTests::rotatedNonUniformlyScaledResizeUsesOriginalTransform()
     QVERIFY(near(object.x, 17.0 + screenShift.x()));
     QVERIFY(near(object.y, -23.0 - screenShift.y()));
 
-    sendMouse(*qApp, viewport, QEvent::MouseButtonRelease,
+    sendMouse(viewport, QEvent::MouseButtonRelease,
               finalScreen, Qt::LeftButton, Qt::NoButton);
 }
 
