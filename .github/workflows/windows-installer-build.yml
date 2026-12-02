@@ -1,7 +1,7 @@
 name: Windows Installer Build
 on:
   push:
-    branches: [main]
+    branches: [main, fix/editor-assets-colors-runtime-sprites]
     paths:
       - "engine/**"
       - "installer/**"
