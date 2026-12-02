@@ -52,6 +52,11 @@ set(BGFX_INSTALL OFF CACHE BOOL "Do not install bgfx separately" FORCE)
 set(BGFX_CUSTOM_TARGETS OFF CACHE BOOL "Disable bgfx convenience targets" FORCE)
 set(BGFX_LIBRARY_TYPE STATIC CACHE STRING "Link bgfx statically" FORCE)
 set(BGFX_CONFIG_VIDEO OFF CACHE BOOL "Disable optional video decoding" FORCE)
+set(BIMG_CONFIG_PARSE_BMP ON CACHE BOOL "Enable BMP runtime sprite decoding" FORCE)
+set(BIMG_CONFIG_PARSE_GIF ON CACHE BOOL "Enable GIF first-frame runtime sprite decoding" FORCE)
+set(BIMG_CONFIG_PARSE_JPEG ON CACHE BOOL "Enable JPEG runtime sprite decoding" FORCE)
+set(BIMG_CONFIG_PARSE_PNG ON CACHE BOOL "Enable PNG runtime sprite decoding" FORCE)
+set(BIMG_CONFIG_PARSE_WEBP ON CACHE BOOL "Enable WebP runtime sprite decoding" FORCE)
 
 FetchContent_Declare(
     bgfx_cmake
