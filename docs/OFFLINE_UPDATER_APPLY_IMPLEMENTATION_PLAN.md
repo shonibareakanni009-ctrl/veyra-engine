@@ -21,7 +21,7 @@ Phase 0 is substantially implemented. Phase 1 is now active. The first implement
 - Per-file size and SHA-256 re-verification after extraction into a fresh version-specific staging directory.
 - No-overwrite behavior and cleanup of partial staging output on failure.
 
-The current CLI exposes `stage-bundle`. It does not modify the active installation. Runtime CI evidence for the new archive tests is still pending; do not mark this checkpoint verified until Windows Updater Build and tests pass. The remaining Phase 1 work is installation-root validation, transaction journal/backup, apply, post-apply validation, crash recovery and rollback. Do not describe the updater as complete until Phases 1–4 pass.
+The current CLI exposes `stage-bundle`. It does not modify the active installation. Runtime CI evidence for the new archive tests is still pending; do not mark this checkpoint verified until Windows Updater Build and tests pass. The installation-root validation gate is now implemented as a read-only API and `inspect-install` CLI command, with tests for the documented per-user path, profile data, missing executables, filesystem roots and reparse points. Its Windows build/test result is pending. The remaining Phase 1 work is transaction journal/backup, apply, post-apply validation, crash recovery and rollback. Do not describe the updater as complete until Phases 1–4 pass.
 
 ## 1. Installed application layout
 
