@@ -96,6 +96,9 @@ bool requireRegularExecutable(const std::filesystem::path& path, std::string* er
         (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0U ||
         (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0U)
         return fail(error, "A required Veyra executable is missing or unsafe.");
+    const std::uint64_t size = std::filesystem::file_size(path);
+    if (size == 0U)
+        return fail(error, "A required Veyra executable is empty.");
     return true;
 }
 } // namespace
