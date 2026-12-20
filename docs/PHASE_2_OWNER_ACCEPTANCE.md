@@ -29,7 +29,30 @@ This document separates checks that can run in GitHub Actions from checks that r
 | Window close exits cleanly | ☐ Pass / ☐ Fail |
 | Notes / error output | |
 
-Sprites are not in this renderer milestone. Visible sprite objects are intentionally skipped and logged.
+**Sprite runtime testing is now an additional pending acceptance item.** Static sprite texture rendering has been added in code, but it is not accepted until the current Windows Runtime Build, sprite decoder/asset tests and a packaged runtime visual test pass. Use only a runtime artifact from a successful build after the sprite implementation; an older artifact intentionally omits this behavior.
+
+### Sprite texture acceptance — waiting for owner testing
+
+1. Create or open a scene with a rectangle, circle, triangle, PNG sprite and JPEG sprite.
+2. Run the scene using the newest successful runtime package.
+3. Confirm sprites render with correct dimensions, position, rotation, scale, visibility and alpha.
+4. Move primitives before and after sprites in scene order and confirm transparent sprite pixels reveal the objects beneath.
+5. Resize the runtime window; confirm sprite and primitive coordinates remain consistent.
+6. Rename or remove a sprite asset and confirm a useful warning appears without crashing the runtime.
+7. Close via Escape and the window close control; repeat with two objects sharing one texture.
+
+| Result | Record |
+|---|---|
+| Runtime artifact / workflow run | |
+| PNG sprite visible | ☐ Pass / ☐ Fail |
+| JPEG sprite visible | ☐ Pass / ☐ Fail |
+| Transform and dimensions match scene | ☐ Pass / ☐ Fail |
+| Scene order and alpha correct | ☐ Pass / ☐ Fail |
+| Missing asset warning is clear | ☐ Pass / ☐ Fail |
+| Runtime exits and releases textures cleanly | ☐ Pass / ☐ Fail |
+| Notes / error output | |
+
+All sprite checks remain **WAITING FOR OWNER TESTING** until Akanni records results.
 
 ## 2. Editor Run/Stop acceptance
 
