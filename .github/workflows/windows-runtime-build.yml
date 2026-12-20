@@ -54,6 +54,10 @@ jobs:
         run: |
           cmake --install build/runtime --config Release --prefix build/runtime/package
           $package = "$env:GITHUB_WORKSPACE\build\runtime\package"
+          foreach ($shaderName in @("vs_sprite.bin", "fs_sprite.bin")) {
+            $shaderPath = Join-Path $package ("shaders\\" + $shaderName)
+            if (-not (Test-Path $shaderPath -PathType Leaf)) { throw "Runtime sprite shader missing from package: $shaderPath" }
+          }
           foreach ($licenseName in @("SDL3-LICENSE.txt", "nlohmann-json-LICENSE.MIT", "bgfx-LICENSE", "bx-LICENSE", "bimg-LICENSE")) {
             $licensePath = Join-Path $package ("licenses\" + $licenseName)
             if (-not (Test-Path $licensePath -PathType Leaf)) { throw "Runtime third-party license missing: $licensePath" }
@@ -81,9 +85,12 @@ jobs:
           Veyra Runtime 0.2.0 — Windows x64
           Run the included sample: VeyraRuntime.exe first-scene.vscene
           Or pass any compatible version 1 .vscene file.
-          The runtime includes an initial bgfx Direct3D 11 renderer for
-          rectangles, circles and triangles. Sprite textures remain unsupported.
-          Visual rendering and resize/close acceptance must be confirmed manually.
+          The runtime includes a bgfx Direct3D 11 renderer for rectangles,
+          circles, triangles and static sprite images from the scene Assets folder.
+          Sprite textures are cached per referenced asset for the scene lifetime.
+          Animated GIF playback and sprite-sheet animation are not included.
+          Visual rendering, sprite order, alpha, resize and close acceptance
+          must still be confirmed manually.
           The editor includes Run Scene (F5) and Stop Runtime (Shift+F5).
           '@ | Set-Content "build/runtime/package/README.txt" -Encoding utf8
       - name: Upload runtime package
