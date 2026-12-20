@@ -41,9 +41,9 @@ FetchContent_MakeAvailable(SDL3 nlohmann_json)
 # bgfx.cmake — pinned to an immutable upstream commit with recursive submodules.
 # Use two precompiled DXBC shaders pinned from the same bgfx submodule revision.
 # This keeps normal Windows builds independent of the heavyweight shader-toolchain.
-set(BGFX_BUILD_TOOLS OFF CACHE BOOL "Do not build bgfx tools in normal runtime builds" FORCE)
+set(BGFX_BUILD_TOOLS ON CACHE BOOL "Build the pinned shader compiler for runtime texture shaders" FORCE)
 set(BGFX_BUILD_TOOLS_BIN2C OFF CACHE BOOL "Do not build standalone bin2c" FORCE)
-set(BGFX_BUILD_TOOLS_SHADER OFF CACHE BOOL "Do not build bgfx shaderc in normal runtime builds" FORCE)
+set(BGFX_BUILD_TOOLS_SHADER ON CACHE BOOL "Build shaderc for the runtime texture shader" FORCE)
 set(BGFX_BUILD_TOOLS_GEOMETRY OFF CACHE BOOL "Do not build geometry tools" FORCE)
 set(BGFX_BUILD_TOOLS_TEXTURE OFF CACHE BOOL "Do not build texture tools" FORCE)
 set(BGFX_BUILD_EXAMPLES OFF CACHE BOOL "Do not build bgfx examples" FORCE)
@@ -95,8 +95,10 @@ add_library(VeyraRuntimeCore
     src/scene_document.h
     src/scene_geometry.cpp
     src/scene_geometry.h
+    src/sprite_asset.cpp
+    src/sprite_asset.h
 )
-target_link_libraries(VeyraRuntimeCore PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(VeyraRuntimeCore PRIVATE nlohmann_json::nlohmann_json bimg_decode)
 target_include_directories(VeyraRuntimeCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_features(VeyraRuntimeCore PUBLIC cxx_std_20)
 
@@ -106,8 +108,46 @@ add_executable(VeyraRuntime
     src/runtime_renderer.h
     src/embedded_shaders.h
 )
-target_link_libraries(VeyraRuntime PRIVATE VeyraRuntimeCore SDL3::SDL3-static bgfx)
+target_link_libraries(VeyraRuntime PRIVATE VeyraRuntimeCore SDL3::SDL3-static bgfx bimg_decode)
 target_compile_features(VeyraRuntime PRIVATE cxx_std_20)
+
+# Compile the two small D3D11 sprite shaders with the shaderc built from the
+# exact same pinned bgfx revision as the runtime. Runtime packages carry these
+# binaries beside VeyraRuntime.exe rather than relying on a developer path.
+set(VEYRA_SHADER_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders/dxbc")
+set(VEYRA_SPRITE_VERTEX_BINARY "${VEYRA_SHADER_OUTPUT_DIR}/vs_sprite.bin")
+set(VEYRA_SPRITE_FRAGMENT_BINARY "${VEYRA_SHADER_OUTPUT_DIR}/fs_sprite.bin")
+file(MAKE_DIRECTORY "${VEYRA_SHADER_OUTPUT_DIR}")
+add_custom_command(
+    OUTPUT "${VEYRA_SPRITE_VERTEX_BINARY}"
+    COMMAND $<TARGET_FILE:shaderc>
+        -f "${CMAKE_CURRENT_SOURCE_DIR}/shaders/vs_sprite.sc"
+        -o "${VEYRA_SPRITE_VERTEX_BINARY}"
+        --type vertex --platform windows --profile s_5_0
+        --varyingdef "${CMAKE_CURRENT_SOURCE_DIR}/shaders/varying_sprite.def.sc"
+        -i "${bgfx_cmake_SOURCE_DIR}/bgfx/src"
+    DEPENDS shaderc
+        "${CMAKE_CURRENT_SOURCE_DIR}/shaders/vs_sprite.sc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/shaders/varying_sprite.def.sc"
+    VERBATIM
+)
+add_custom_command(
+    OUTPUT "${VEYRA_SPRITE_FRAGMENT_BINARY}"
+    COMMAND $<TARGET_FILE:shaderc>
+        -f "${CMAKE_CURRENT_SOURCE_DIR}/shaders/fs_sprite.sc"
+        -o "${VEYRA_SPRITE_FRAGMENT_BINARY}"
+        --type fragment --platform windows --profile s_5_0
+        --varyingdef "${CMAKE_CURRENT_SOURCE_DIR}/shaders/varying_sprite.def.sc"
+        -i "${bgfx_cmake_SOURCE_DIR}/bgfx/src"
+    DEPENDS shaderc
+        "${CMAKE_CURRENT_SOURCE_DIR}/shaders/fs_sprite.sc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/shaders/varying_sprite.def.sc"
+    VERBATIM
+)
+add_custom_target(VeyraRuntimeShaders
+    DEPENDS "${VEYRA_SPRITE_VERTEX_BINARY}" "${VEYRA_SPRITE_FRAGMENT_BINARY}"
+)
+add_dependencies(VeyraRuntime VeyraRuntimeShaders)
 
 function(veyra_enable_warnings target_name)
     if(MSVC)
@@ -136,9 +176,18 @@ if(BUILD_TESTING)
     target_compile_features(VeyraRuntimeGeometryTests PRIVATE cxx_std_20)
     veyra_enable_warnings(VeyraRuntimeGeometryTests)
     add_test(NAME VeyraRuntimeGeometryTests COMMAND VeyraRuntimeGeometryTests)
+
+    add_executable(VeyraRuntimeSpriteAssetTests
+        tests/sprite_asset_tests.cpp
+    )
+    target_link_libraries(VeyraRuntimeSpriteAssetTests PRIVATE VeyraRuntimeCore)
+    target_compile_features(VeyraRuntimeSpriteAssetTests PRIVATE cxx_std_20)
+    veyra_enable_warnings(VeyraRuntimeSpriteAssetTests)
+    add_test(NAME VeyraRuntimeSpriteAssetTests COMMAND VeyraRuntimeSpriteAssetTests)
 endif()
 
 install(TARGETS VeyraRuntime RUNTIME DESTINATION .)
+install(DIRECTORY "${VEYRA_SHADER_OUTPUT_DIR}/" DESTINATION shaders)
 install(FILES "${sdl3_SOURCE_DIR}/LICENSE.txt" DESTINATION licenses RENAME SDL3-LICENSE.txt)
 install(FILES "${nlohmann_json_SOURCE_DIR}/LICENSE.MIT" DESTINATION licenses RENAME nlohmann-json-LICENSE.MIT)
 install(FILES "${bgfx_cmake_SOURCE_DIR}/bgfx/LICENSE" DESTINATION licenses RENAME bgfx-LICENSE)
