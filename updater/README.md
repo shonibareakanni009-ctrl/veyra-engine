@@ -1,6 +1,6 @@
 # Veyra Updater
 
-**Current status:** Windows x64 signed-manifest verifier and safe ZIP payload-staging prototype (0.1.1 development).
+**Current status:** Windows x64 signed-manifest verifier and safe ZIP payload-staging prototype (0.1.0 development).
 
 ## Current capabilities
 
