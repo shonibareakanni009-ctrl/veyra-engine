@@ -75,7 +75,22 @@ jobs:
           copy a key from the manifest or update bundle.
           '@ | Set-Content (Join-Path $package "README.txt") -Encoding utf8
           $help = & $exe --help 2>&1 | Out-String
-          if ($LASTEXITCODE -ne 0 -or $help -notmatch "verify-local" -or $help -notmatch "stage-bundle") { throw "Updater CLI smoke test failed: $help" }
+          if ($LASTEXITCODE -ne 0 -or $help -notmatch "verify-local" -or $help -notmatch "stage-bundle" -or $help -notmatch "inspect-install") { throw "Updater CLI smoke test failed: $help" }
+          $fakeRoot = Join-Path $env:RUNNER_TEMP "veyra-layout-smoke"
+          foreach ($directory in @("editor", "runtime", "updater")) {
+            New-Item -ItemType Directory -Force -Path (Join-Path $fakeRoot $directory) | Out-Null
+          }
+          foreach ($executable in @("editor\VeyraEditor.exe", "runtime\VeyraRuntime.exe", "updater\VeyraUpdater.exe")) {
+            Set-Content -Path (Join-Path $fakeRoot $executable) -Value "layout-smoke-test" -Encoding ascii
+          }
+          $inspection = & $exe inspect-install --install-root $fakeRoot 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0 -or $inspection -notmatch "Veyra installation layout validated") {
+            throw "Updater installation-layout smoke test failed: $inspection"
+          }
+          $rejected = & $exe inspect-install --install-root "$env:USERPROFILE\Documents" 2>&1 | Out-String
+          if ($LASTEXITCODE -eq 0 -or $rejected -notmatch "Installation root rejected") {
+            throw "Updater accepted a user Documents path as an installation root: $rejected"
+          }
       - name: Upload Windows x64 updater
         uses: actions/upload-artifact@v4
         with:
