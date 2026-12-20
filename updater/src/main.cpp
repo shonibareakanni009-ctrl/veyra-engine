@@ -20,6 +20,7 @@ void printUsage()
         << "  VeyraUpdater verify-local --manifest <manifest.json> --package <package>\n"
         << "  VeyraUpdater stage-bundle --manifest <manifest.json> --package <payload.zip>\n"
         << "  VeyraUpdater inspect-install --install-root <Veyra installation>\n"
+        << "  Shared options for verify-local and stage-bundle:\n"
         << "      --staging-dir <directory> --key-id <trusted-id> --public-key-hex <64-hex>\n\n"
         << "The key must come from trusted local configuration, never from the manifest.\n"
         << "stage-bundle verifies and extracts only ZIP files listed in the signed inventory.\n"
@@ -63,7 +64,7 @@ int main(int argc, char* argv[])
             }
             else
             {
-                std::cerr << "Unknown option: " << option << '\\n';
+                std::cerr << "Unknown option: " << option << '\n';
                 printUsage();
                 return 2;
             }
@@ -74,15 +75,15 @@ int main(int argc, char* argv[])
         std::string layoutError;
         if (!Veyra::Updater::inspectInstallationRoot(installRoot, layout, &layoutError))
         {
-            std::cerr << "Installation root rejected: " << layoutError << '\\n';
+            std::cerr << "Installation root rejected: " << layoutError << '\n';
             return 7;
         }
-        std::cout << "Veyra installation layout validated.\\n"
-                  << "Root: " << layout.root.string() << '\\n'
-                  << "Editor: " << layout.editorExecutable.string() << '\\n'
-                  << "Runtime: " << layout.runtimeExecutable.string() << '\\n'
-                  << "Updater: " << layout.updaterExecutable.string() << '\\n'
-                  << "No installation files were changed.\\n";
+        std::cout << "Veyra installation layout validated.\n"
+                  << "Root: " << layout.root.string() << '\n'
+                  << "Editor: " << layout.editorExecutable.string() << '\n'
+                  << "Runtime: " << layout.runtimeExecutable.string() << '\n'
+                  << "Updater: " << layout.updaterExecutable.string() << '\n'
+                  << "No installation files were changed.\n";
         return 0;
     }
 
