@@ -10,6 +10,7 @@
 #include "scene_document.h"
 
 #include <QFile>
+#include <QColor>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -83,6 +84,7 @@ QJsonObject SceneDocument::toJson() const
             {QStringLiteral("name"), object.name},
             {QStringLiteral("shape"), object.shape},
             {QStringLiteral("assetPath"), object.assetPath},
+            {QStringLiteral("fillColor"), object.fillColor},
             {QStringLiteral("x"), object.x},
             {QStringLiteral("y"), object.y},
             {QStringLiteral("width"), object.width},
@@ -165,6 +167,9 @@ bool SceneDocument::fromJson(const QJsonObject& root, QString* error)
         object.name = item.value(QStringLiteral("name")).toString();
         object.shape = item.value(QStringLiteral("shape")).toString(QStringLiteral("rectangle"));
         object.assetPath = item.value(QStringLiteral("assetPath")).toString();
+        const QJsonValue fillColorValue = item.value(QStringLiteral("fillColor"));
+        object.fillColor = fillColorValue.isUndefined()
+            ? QStringLiteral("#5D6F89") : fillColorValue.toString();
         object.x = item.value(QStringLiteral("x")).toDouble();
         object.y = item.value(QStringLiteral("y")).toDouble();
         object.width = item.value(QStringLiteral("width")).toDouble(100.0);
@@ -179,6 +184,9 @@ bool SceneDocument::fromJson(const QJsonObject& root, QString* error)
             object.assetPath.contains(QLatin1Char(':')) ||
             object.assetPath.split(QLatin1Char('/')).contains(QStringLiteral("..")) ||
             QDir::isAbsolutePath(object.assetPath);
+        const QColor parsedFillColor(object.fillColor);
+        const bool invalidFillColor = object.fillColor.size() != 7 ||
+            !object.fillColor.startsWith(QLatin1Char('#')) || !parsedFillColor.isValid();
         const bool invalidAssetPath = !object.assetPath.isEmpty() &&
             (unsafeAssetPath || normalizedAssetPath == QStringLiteral("."));
         const bool supportedShape = object.shape == QStringLiteral("rectangle") ||
@@ -188,14 +196,14 @@ bool SceneDocument::fromJson(const QJsonObject& root, QString* error)
             object.assetPath.trimmed().isEmpty();
 
         if (object.id.isEmpty() || object.name.isEmpty() || !supportedShape ||
-            invalidAssetPath || spriteMissingAsset ||
+            invalidFillColor || invalidAssetPath || spriteMissingAsset ||
             !finiteNumber(object.x) || !finiteNumber(object.y) ||
             !finiteNumber(object.width) || !finiteNumber(object.height) ||
             !finiteNumber(object.rotation) || !finiteNumber(object.scaleX) ||
             !finiteNumber(object.scaleY) || object.width <= 0.0 ||
             object.height <= 0.0 || object.scaleX <= 0.0 || object.scaleY <= 0.0)
         {
-            if (error) *error = QStringLiteral("Scene contains an object with invalid identity or transform values.");
+            if (error) *error = QStringLiteral("Scene contains an object with invalid identity, fill color, asset path, or transform values.");
             return false;
         }
         for (const auto& existing : parsed)
