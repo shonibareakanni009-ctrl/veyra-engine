@@ -53,6 +53,12 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(libarchive)
 
+# Upstream's archive_static target marks LIBARCHIVE_STATIC only for its own
+# compilation. Consumers otherwise see __declspec(dllimport) declarations
+# from archive.h and fail to link against the static .lib on Windows. Export
+# the static ABI selection to every target that links archive_static.
+target_compile_definitions(archive_static INTERFACE LIBARCHIVE_STATIC)
+
 # Monocypher 4.0.3, pinned to the immutable upstream commit. The optional
 # Ed25519 source is compiled explicitly; the library has no CMake project.
 FetchContent_Declare(

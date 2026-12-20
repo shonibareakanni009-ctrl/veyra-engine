@@ -1,6 +1,6 @@
 # Phase 2A — Native Runtime Implementation Plan
 
-**Status:** Runtime foundation verified; manual SDL window launch + close/Escape passed (Akanni-reported); renderer pending  
+**Status:** Standalone runtime, bgfx renderer and static sprite rendering are implemented; Windows CI revalidation and owner visual acceptance pending  
 **Last updated:** 2026-11-09  
 **Scope:** First Windows x64 runtime vertical-slice foundation
 
@@ -69,7 +69,7 @@ The runtime must load this format without linking Qt. Unsafe relative asset path
 - [x] Qt-free `.vscene` parser and validation tests — CI tests passed.
 - [x] Windows x64 runtime CI — configure, compile, tests, and package upload passed.
 - [x] Manual launch smoke test: packaged runtime opened an SDL window; Escape and close both worked (Akanni, 2026-11-09; blank window expected).
-- [ ] bgfx initialization and first rendered scene object.
+- [x] bgfx initialization and scene-rendering implementation (2D primitives and static sprites); latest Windows CI revalidation and owner visual acceptance remain pending.
 - [ ] Editor Run/Stop controls.
 - [x] Shared `engine/` layout and independent Windows x64 editor/runtime CI verified.
 
@@ -93,3 +93,10 @@ The runtime must load this format without linking Qt. Unsafe relative asset path
 - Performed by: Akanni
 - Result: SDL window opened; blank content (expected); Escape and window close both exited cleanly.
 - Scene-object rendering is not claimed and remains Task 2/3.
+
+
+## 2026-12-20 — Integrated runtime CI refresh
+
+- The current runtime source links both `bimg_decode` and `bimg` into `VeyraRuntimeCore`; this includes the correction made after Runtime Build #69 exposed missing bimg core symbols in the sprite-asset test link.
+- The standalone Windows Runtime workflow is being triggered again from the same main revision as the updater static-libarchive consumer fix. This keeps runtime compilation, sprite-asset tests, package staging and shader/license checks current alongside the updater and installer workflows.
+- This entry records the requested revalidation only. Build, tests, packaging and upload remain pending until the Actions run completes; owner-side visual rendering acceptance is still a separate gate.
