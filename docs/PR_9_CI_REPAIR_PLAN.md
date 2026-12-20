@@ -22,7 +22,30 @@ The editor and installer jobs successfully configured CMake. Their compile steps
 
 These are the two observed root causes, not proof that later packaging or visual acceptance will pass once compilation succeeds. The PR description should be refreshed after the next CI run because its current validation paragraph predates these recorded workflow runs.
 
-## 2. Repair A — Qt GUI dependency for editor document tests
+## 1A. Current main baseline check — 2026-12-20
+
+The current `main` source was re-opened after the owner directed that all work continue directly on `main`. This changes how the candidate failures must be interpreted:
+
+- `engine/editor/CMakeLists.txt` on main is blob `c560b097c02640b164e82abb51d31657b21da6a4`. The current `VeyraEditorTests` target links `Qt6::Test`.
+- `engine/editor/src/scene_document.cpp` on main is blob `8497e48ac1016dcde55b9a3d2b4637a1bcef1ad1` and does not include or use `QColor`. Per-object color persistence is not part of the current main implementation.
+- `engine/runtime/CMakeLists.txt` on main is blob `54cd7c922d80e7367ef9893a6137c0600d066272`. It does not link `bimg_decode` or configure bimg image parsers.
+- `engine/runtime/src/runtime_renderer.cpp` on main is blob `534875626ae47bf34581229c74881d1ccea5186a` and has no bimg include, image decoder, or five-argument `imageParse` call. Runtime sprite rendering is not implemented on main.
+
+**Conclusion:** the `QColor` and `bimg::imageParse` diagnostics belong to the unmerged PR #9 candidate only. They are not current compile defects on main and must not be applied to main as standalone fixes. The following Repair A and Repair B sections remain historical candidate diagnostics and are useful only if those features are deliberately reintroduced. They are not instructions to add unused Qt/bimg dependencies to main.
+
+## 2. Mainline implementation sequence
+
+Work is to proceed directly on `main`, one independently reviewable task at a time:
+
+1. **Issue #4 — viewport resize correctness.** Reproduce the owner-reported coordinate-space defect, inspect the main-branch resize handlers, implement start-transform-based drag calculations, and add regression tests for all eight handles, repeated pointer moves, rotated objects and non-uniform scale.
+2. **Issue #5 — editor panels and Inspector layout.** After #4 is validated, make the Inspector compact and adaptable to side docking; add independent panel visibility actions and persisted layout/reset behavior.
+3. **Issue #6 — Recent Uploads and safe asset cleanup.** Build the scene-local asset view, reference-aware deletion and save-before-delete behavior. Prove referenced/shared assets and files outside the scene Assets directory cannot be removed.
+4. **Issue #7 — per-object colors.** Add optional backward-compatible scene color data, editor controls, validation and persistence tests; verify old v1 scenes retain their existing appearance.
+5. **Issue #8 — native runtime sprite textures.** Keep this separate from the editor fixes. First approve the renderer/asset scope, then design decoding, path constraints, GPU lifetime and format tests against the actual pinned dependencies on main. Do not copy the failed candidate's bimg API usage.
+
+For each task: inspect main -> document task plan -> commit plan to main -> implement -> run focused tests -> run relevant Windows workflows -> record evidence in docs -> commit directly to main. Never copy the whole PR #9 branch or merge it.
+
+## 2A. Historical candidate repair A — Qt GUI dependency for editor document tests
 
 **File:** `engine/editor/CMakeLists.txt`
 
@@ -44,7 +67,7 @@ These are the two observed root causes, not proof that later packaging or visual
 - Run the complete editor CTest suite, including document serialization/color tests and viewport interaction tests.
 - Confirm the viewport test still runs with `QT_QPA_PLATFORM=offscreen`.
 
-## 3. Repair B — migrate sprite decoding to the pinned bimg API
+## 3. Historical candidate repair B — migrate sprite decoding to the pinned bimg API
 
 **File:** `engine/runtime/src/runtime_renderer.cpp`
 **Relevant function:** `decodeImage(...)`, currently around line 110.
@@ -83,11 +106,11 @@ Add focused coverage for the image-decoding path. Prefer a small test seam or he
 
 Keep these tests in the runtime test suite; do not claim sprite rendering is visually accepted solely because parsing tests pass.
 
-## 4. Repair C — re-run the complete Windows validation chain
+## 4. Historical candidate validation — re-run Windows CI only if that code is intentionally reintroduced
 
 No workflow changes are expected to be required for these two compiler errors. The three Windows workflows already trigger on pushes to `main` when their relevant source paths change. Confirm the live workflow files on `main` before relying on this trigger.
 
-After Repairs A and B are committed directly to `main`:
+Only if the corresponding candidate features are deliberately reintroduced later, and only after implementing them against current main:
 
 1. Run **Windows Editor Build**. Require compile and all editor CTest tests to pass.
 2. Run **Windows Runtime Build**. Require runtime and test targets to compile, all runtime CTest tests to pass, and the runtime package artifact to upload.
@@ -97,7 +120,7 @@ After Repairs A and B are committed directly to `main`:
 
 ## 5. Scope boundaries and merge gate
 
-- PR #9 is to be closed as abandoned and its feature branch retired. Do not merge it or cherry-pick the entire unreviewed branch. Apply only the audited repairs and any separately reviewed changes directly to `main`.
+- PR #9 is closed without merge. Do not merge it or cherry-pick the entire unreviewed branch. The remote feature branch still requires deletion; the connected GitHub actions available in this session expose ref creation/update but not ref deletion.
 - Do not merge this PR merely because it compiles. The renderer, sprite textures, editor resize behavior, dock/panel state, color persistence, Recent Uploads and safe deletion still require the manual acceptance recorded in `docs/PHASE_2_OWNER_ACCEPTANCE.md`.
 - Static imported image rendering is the current sprite scope. Animated GIF playback and sprite-sheet animation are not included.
 - The offline updater apply engine remains governed by `docs/OFFLINE_UPDATER_APPLY_IMPLEMENTATION_PLAN.md`; this repair does not implement extraction, transactional apply or rollback.
@@ -108,9 +131,9 @@ After Repairs A and B are committed directly to `main`:
 
 | Gate | Status |
 |---|---|
-| Plan committed to `main` before implementation | Pending commit |
-| Qt GUI dependency fixed | Not started |
-| Pinned bimg API migration completed | Not started |
+| Mainline plan committed to `main` before implementation | Complete |
+| Candidate-only Qt GUI dependency failure | Not a main defect; candidate abandoned |
+| Candidate-only bimg API failure | Not a main defect; candidate abandoned |
 | Focused image-decoder tests added | Not started |
 | Windows Editor Build and tests pass | Not verified |
 | Windows Runtime Build and tests pass | Not verified |
@@ -119,4 +142,4 @@ After Repairs A and B are committed directly to `main`:
 | Owner GUI acceptance recorded | Not verified |
 | PR #9 merged | No — retire/close it |
 
-**Next permitted implementation step:** re-check the current `main` versions of the affected files, apply Repairs A and B directly on `main`, then run the full validation chain above. Do not start unrelated updater or Explore Button work inside this repair.
+**Next permitted implementation step:** start with Issue #4 on the current `main` source. Do not apply the historical QColor/bimg repairs as standalone changes, do not merge PR #9, and do not start updater or PC Explore Button work within the editor fixes.
