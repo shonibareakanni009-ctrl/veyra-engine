@@ -330,6 +330,8 @@ void testRejectsNonZipAndExistingStage()
         }
         Veyra::Updater::ReleaseManifest manifest;
         manifest.version = "0.2.1";
+        manifest.files.push_back(makeInventoryFile(
+            workspace.root, "editor/VeyraEditor.exe", "expected-editor-data"));
         if (!Veyra::Updater::sha256File(package, manifest.packageSha256,
                                         &manifest.packageSizeBytes))
             throw std::runtime_error("Could not hash invalid archive fixture");
