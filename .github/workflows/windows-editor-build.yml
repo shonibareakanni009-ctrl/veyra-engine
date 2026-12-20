@@ -3,7 +3,7 @@ name: Windows Editor Build
 on:
   push:
     branches: [main]
-    paths: ["engine/editor/**", "engine/CMakeLists.txt", "assets/branding/**", "scripts/generate-veyra-icon.ps1", ".github/workflows/windows-editor-build.yml"]
+    paths: ["engine/editor/**", "engine/CMakeLists.txt", "engine/dependencies.lock.json", "assets/branding/**", "scripts/generate-veyra-icon.ps1", ".github/workflows/windows-editor-build.yml"]
   pull_request:
     paths: ["engine/editor/**", "engine/CMakeLists.txt", "assets/branding/**", "scripts/generate-veyra-icon.ps1", ".github/workflows/windows-editor-build.yml"]
   workflow_dispatch:
@@ -22,10 +22,16 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/generate-veyra-icon.ps1 -OutputPath "$env:GITHUB_WORKSPACE\build\veyra.ico"
+      - name: Read locked dependency versions
+        id: dependency-lock
+        shell: pwsh
+        run: |
+          $lock = Get-Content "engine/dependencies.lock.json" -Raw | ConvertFrom-Json
+          "qt_version=$($lock.dependencies.qt.version)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - name: Install Qt 6
         uses: jurplel/install-qt-action@v4
         with:
-          version: "6.8.3"
+          version: "${{ steps.dependency-lock.outputs.qt_version }}"
           host: windows
           target: desktop
           arch: win64_msvc2022_64
@@ -42,7 +48,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/editor/_deps
-          key: veyra-editor-deps-win2025-msvc18-${{ hashFiles('engine/editor/CMakeLists.txt', 'engine/CMakeLists.txt') }}
+          key: veyra-editor-deps-win2025-msvc18-${{ hashFiles('engine/editor/CMakeLists.txt', 'engine/CMakeLists.txt', 'engine/dependencies.lock.json') }}
           restore-keys: |
             veyra-editor-deps-win2025-msvc18-
       - name: Show tool versions
