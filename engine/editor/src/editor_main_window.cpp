@@ -742,6 +742,7 @@ void EditorMainWindow::refreshRecentUploads()
     {
         QImageReader reader(info.absoluteFilePath());
         reader.setAutoTransform(true);
+        const QSize sourceSize = reader.size();
         reader.setScaledSize(QSize(96, 96));
         const QImage thumbnail = reader.read();
         const QString relative = QStringLiteral("Assets/") + info.fileName();
@@ -749,8 +750,8 @@ void EditorMainWindow::refreshRecentUploads()
             QIcon(QPixmap::fromImage(thumbnail)),
             QStringLiteral("%1\n%2 • %3 × %4")
                 .arg(info.fileName(), info.suffix().toUpper())
-                .arg(info.size() > 0 ? thumbnail.width() : 0)
-                .arg(thumbnail.height()));
+                .arg(sourceSize.width())
+                .arg(sourceSize.height()));
         item->setData(Qt::UserRole, relative);
         item->setToolTip(relative);
         m_recentUploadsList->addItem(item);
