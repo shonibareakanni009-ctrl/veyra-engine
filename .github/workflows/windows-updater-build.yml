@@ -66,15 +66,16 @@ jobs:
           Copy-Item $jsonLicense (Join-Path $licenses "nlohmann-json-LICENSE.MIT")
           Copy-Item "updater/THIRD_PARTY_NOTICES.md" $package
           @'
-          Veyra Updater 0.1.0 — Windows x64 local verification prototype
+          Veyra Updater 0.1.0 — Windows x64 verification and ZIP staging prototype
           The executable validates local signed release manifests, verifies the
-          Ed25519 signature and package SHA-256/size, then stages a verified copy.
-          This prototype does not fetch updates, extract archives, run installers,
-          apply updates, or perform rollback. A trusted public key must be supplied
-          by a trusted caller; never copy a key from the manifest or update server.
+          Ed25519 signature and package SHA-256/size, and can inspect/extract the
+          signed ZIP inventory into a fresh staging folder with per-file re-hashing.
+          It does not modify the active installation or perform apply/rollback.
+          A trusted public key must come from trusted local configuration; never
+          copy a key from the manifest or update bundle.
           '@ | Set-Content (Join-Path $package "README.txt") -Encoding utf8
           $help = & $exe --help 2>&1 | Out-String
-          if ($LASTEXITCODE -ne 0 -or $help -notmatch "verify-local") { throw "Updater CLI smoke test failed: $help" }
+          if ($LASTEXITCODE -ne 0 -or $help -notmatch "verify-local" -or $help -notmatch "stage-bundle") { throw "Updater CLI smoke test failed: $help" }
       - name: Upload Windows x64 updater
         uses: actions/upload-artifact@v4
         with:
