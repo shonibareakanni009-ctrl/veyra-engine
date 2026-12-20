@@ -98,7 +98,7 @@ add_library(VeyraRuntimeCore
     src/sprite_asset.cpp
     src/sprite_asset.h
 )
-target_link_libraries(VeyraRuntimeCore PRIVATE nlohmann_json::nlohmann_json bimg_decode)
+target_link_libraries(VeyraRuntimeCore PRIVATE nlohmann_json::nlohmann_json bimg_decode bimg)
 target_include_directories(VeyraRuntimeCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_features(VeyraRuntimeCore PUBLIC cxx_std_20)
 
