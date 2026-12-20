@@ -12,10 +12,10 @@
 | Issue | Feature | Mainline status at baseline | Required evidence before closure |
 |---|---|---|---|
 | [#4](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/4) | Viewport resize correctness | Resize transform snapshot and start-position-based movement are implemented; automated test execution is still failing/undetermined | Windows Editor Build, all interaction tests, manual transform/anchor tests |
-| [#5](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/5) | Inspector/dock layout and View > Panels | Required menu and persistence not implemented at baseline | Automated dock/menu/layout tests plus manual dock rearrangement and restart test |
-| [#6](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/6) | Recent Uploads and safe asset deletion | Recent Uploads and reference-aware cleanup not implemented at baseline | Asset-list, path-safety, reference-count, confirmation/cancel, reopen tests |
-| [#7](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/7) | Per-object colors | Color field, picker, serialization and runtime color parity not implemented at baseline | Backward-compatibility, independent color round-trip, viewport and runtime tests |
-| [#8](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/8) | Runtime sprite textures | Runtime skips sprites; current shader passes vertex colour only | Image decode tests, safe-path tests, texture lifecycle tests, renderer build and visual tests |
+| [#5](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/5) | Inspector/dock layout and View > Panels | Implemented on main; CI and automated UI tests pending | Windows Editor Build plus dock/menu/layout tests and manual dock rearrangement/restart test |
+| [#6](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/6) | Recent Uploads and safe asset deletion | Implemented on main; focused editor UI/path tests and CI pending | Windows Editor Build plus asset-list, path-safety, reference-count, confirmation/cancel, reopen tests |
+| [#7](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/7) | Per-object colors | Implemented through editor/runtime scene data and primitive rendering; CI pending | Editor and runtime scene/geometry tests plus manual viewport/runtime color parity |
+| [#8](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/8) | Runtime sprite textures | Decoder, safe asset loading, sprite geometry batches, shader build and GPU texture submission implemented; compile/test/visual verification pending | Runtime CMake build, sprite image tests, packaged shader checks and manual visual/resource acceptance |
 
 ## CI diagnosis already observed
 
@@ -139,7 +139,7 @@ The Windows Editor Build workflow run [#73 / 50644126680](https://github.com/sho
 
 **Pass condition:** static supported images render with the scene transform and order; invalid or missing assets are warnings, not crashes; resource cleanup is deterministic. Animated GIF playback and sprite-sheet animation are outside this issue's current acceptance scope.
 
-## Evidence log — Aether to maintain
+## Implementation commits now present on main\n\n| Issue | Mainline changes |\n|---|---|\n| #4 | `90b9ca2`, `65e2630`, `e94a673`, `bcecd81` — resize math, interaction matrix, CI diagnostics |\n| #5–#6 | `e4b005b` — dock toggles/layout persistence, Recent Uploads and guarded deletion |\n| #7 | `c36a5f0` through `1d2bcc1` — editor/runtime fill color, serialization and tests |\n| #8 | `4a03f9e` through current runtime integration — ordered draw batches, bounded bimg image decode, shader compile and cached GPU texture rendering |\n\n## Evidence log — Aether to maintain
 
 For every run, record the exact commit SHA and link. Never copy a result from a previous commit and present it as evidence for a newer commit.
 
