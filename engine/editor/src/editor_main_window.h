@@ -88,6 +88,7 @@ private:
     QAction* m_runSceneAction = nullptr;
     QAction* m_stopRuntimeAction = nullptr;
     QPlainTextEdit* m_outputLog = nullptr;
+    QPushButton* m_colorButton = nullptr;
     QDockWidget* m_outputDock = nullptr;
 };
 } // namespace Veyra
