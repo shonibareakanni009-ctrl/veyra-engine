@@ -34,6 +34,14 @@ bool setError(std::string* error, const std::string& message)
     return false;
 }
 
+bool isValidFillColor(const std::string& value)
+{
+    if (value.size() != 7U || value[0] != '#') return false;
+    for (std::size_t i = 1; i < value.size(); ++i)
+        if (!std::isxdigit(static_cast<unsigned char>(value[i]))) return false;
+    return true;
+}
+
 bool readString(const Json& object, const char* key,
                 const std::string& defaultValue, std::string& output)
 {
@@ -155,6 +163,7 @@ bool parseScene(const Json& root, std::vector<SceneObject>& parsedObjects, std::
             !readString(value, "name", "", object.name) ||
             !readString(value, "shape", "rectangle", object.shape) ||
             !readString(value, "assetPath", "", object.assetPath) ||
+            !readString(value, "fillColor", "#5D6F89", object.fillColor) ||
             !readNumber(value, "x", 0.0, object.x) ||
             !readNumber(value, "y", 0.0, object.y) ||
             !readNumber(value, "width", 100.0, object.width) ||
@@ -180,6 +189,7 @@ bool parseScene(const Json& root, std::vector<SceneObject>& parsedObjects, std::
 
         if (object.id.empty() || object.name.empty() ||
             !supportedShape || invalidTransform || spriteWithoutAsset ||
+            !isValidFillColor(object.fillColor) ||
             !isSafeAssetPath(object.assetPath))
         {
             return setError(error, "The scene contains an object with an invalid identity, shape, asset path, or transform.");
