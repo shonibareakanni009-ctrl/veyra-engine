@@ -8,6 +8,7 @@ on:
       - "updater/**"
       - "assets/branding/**"
       - "scripts/generate-veyra-icon.ps1"
+      - "scripts/ci/package-updater.ps1"
       - ".github/workflows/windows-installer-build.yml"
       - ".github/workflows/windows-updater-build.yml"
   pull_request:
@@ -15,6 +16,7 @@ on:
       - "engine/**"
       - "installer/**"
       - "updater/**"
+      - "scripts/ci/package-updater.ps1"
       - ".github/workflows/windows-installer-build.yml"
       - ".github/workflows/windows-updater-build.yml"
   workflow_dispatch:
@@ -27,13 +29,14 @@ permissions:
   contents: read
 
 jobs:
-  build-installer:
-    name: Build and package Veyra Engine installer for Windows x64
+  build-engine-payload:
+    name: Build editor/runtime and stage installer engine payload
     runs-on: windows-latest
+    env:
+      SCCACHE_GHA_ENABLED: "true"
     steps:
       - name: Check out Veyra Engine
         uses: actions/checkout@v6
-
       - name: Generate Veyra application icon
         shell: pwsh
         run: |
@@ -46,42 +49,48 @@ jobs:
           target: desktop
           arch: win64_msvc2022_64
           cache: true
-
       - name: Initialize MSVC x64 environment
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-
+      - name: Set up compiler cache
+        uses: mozilla-actions/sccache-action@v0.0.11
+        with:
+          version: "v0.16.0"
+      - name: Cache engine dependencies
+        uses: actions/cache@v4
+        with:
+          path: build/engine/_deps
+          key: veyra-engine-deps-win2025-msvc18-${{ hashFiles('engine/CMakeLists.txt', 'engine/editor/CMakeLists.txt', 'engine/runtime/CMakeLists.txt') }}
+          restore-keys: |
+            veyra-engine-deps-win2025-msvc18-
+      - name: Show tool versions
+        shell: pwsh
+        run: |
+          cmake --version
+          ninja --version
+          cl
+          sccache --version
       - name: Configure editor and runtime
         shell: pwsh
         run: |
-          cmake -S engine -B build/engine -A x64 -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" -DVEYRA_ICON_FILE="$env:GITHUB_WORKSPACE\build\veyra.ico" -DBUILD_TESTING=ON -DVEYRA_BUILD_EDITOR=ON -DVEYRA_BUILD_RUNTIME=ON
-
+          cmake -S engine -B build/engine -G "Ninja Multi-Config" -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" -DVEYRA_ICON_FILE="$env:GITHUB_WORKSPACE\build\veyra.ico" -DBUILD_TESTING=ON -DVEYRA_BUILD_EDITOR=ON -DVEYRA_BUILD_RUNTIME=ON -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
       - name: Build editor, runtime, and tests
         shell: pwsh
         run: |
           cmake --build build/engine --config Release --parallel 2
-
       - name: Run all engine tests
         shell: pwsh
         run: |
           ctest --test-dir build/engine -C Release --output-on-failure --verbose
-
-      - name: Configure, build, and test updater
-        shell: pwsh
-        run: |
-          cmake -S updater -B build/updater -A x64 -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
-          cmake --build build/updater --config Release --parallel 2
-          ctest --test-dir build/updater -C Release --output-on-failure --verbose
-
-      - name: Stage editor and runtime
+          if ($LASTEXITCODE -ne 0) { throw "Engine CTest failed with exit code $LASTEXITCODE." }
+      - name: Stage editor and runtime payload
         shell: pwsh
         run: |
           $stage = "$env:GITHUB_WORKSPACE\build\installer-stage"
           $editor = Join-Path $stage "editor"
           $runtime = Join-Path $stage "runtime"
-          $updater = Join-Path $stage "updater"
-          New-Item -ItemType Directory -Force -Path $editor, $runtime, $updater | Out-Null
+          New-Item -ItemType Directory -Force -Path $editor, $runtime | Out-Null
           Copy-Item "$env:GITHUB_WORKSPACE\build\veyra.ico" (Join-Path $stage "veyra.ico")
 
           $editorExe = "$env:GITHUB_WORKSPACE\build\engine\package\VeyraEditor.exe"
@@ -93,41 +102,18 @@ jobs:
           }
 
           cmake --install build/engine --config Release --prefix $runtime
+          if ($LASTEXITCODE -ne 0) { throw "Engine install step failed with exit code $LASTEXITCODE." }
           Copy-Item "engine/runtime/examples/first-scene.vscene" (Join-Path $runtime "first-scene.vscene")
-          $updaterExe = "$env:GITHUB_WORKSPACE\build\updater\Release\VeyraUpdater.exe"
-          if (-not (Test-Path $updaterExe -PathType Leaf)) { throw "Updater executable missing: $updaterExe" }
-          Copy-Item $updaterExe $updater
-          Copy-Item "updater/manifest.schema.json" $updater
-          $licenses = Join-Path $updater "licenses"
-          New-Item -ItemType Directory -Force -Path $licenses | Out-Null
-          $monocypherLicense = "$env:GITHUB_WORKSPACE\build\updater\_deps\monocypher-src\LICENCE.md"
-          $jsonLicense = "$env:GITHUB_WORKSPACE\build\updater\_deps\nlohmann_json-src\LICENSE.MIT"
-          foreach ($license in @($monocypherLicense, $jsonLicense)) {
-            if (-not (Test-Path $license -PathType Leaf)) { throw "Third-party license is missing: $license" }
-          }
-          Copy-Item $monocypherLicense (Join-Path $licenses "Monocypher-LICENCE.md")
-          Copy-Item $jsonLicense (Join-Path $licenses "nlohmann-json-LICENSE.MIT")
-          Copy-Item "updater/THIRD_PARTY_NOTICES.md" $updater
           $runtimeLicenses = Join-Path $runtime "licenses"
           foreach ($licenseName in @("SDL3-LICENSE.txt", "nlohmann-json-LICENSE.MIT", "bgfx-LICENSE", "bx-LICENSE", "bimg-LICENSE")) {
             $licensePath = Join-Path $runtimeLicenses $licenseName
             if (-not (Test-Path $licensePath -PathType Leaf)) { throw "Runtime third-party license is missing: $licensePath" }
           }
-          foreach ($licenseName in @("Monocypher-LICENCE.md", "nlohmann-json-LICENSE.MIT")) {
-            $licensePath = Join-Path $licenses $licenseName
-            if (-not (Test-Path $licensePath -PathType Leaf)) { throw "Updater third-party license is missing: $licensePath" }
-          }
-          $updaterHelp = & (Join-Path $updater "VeyraUpdater.exe") --help 2>&1 | Out-String
-          if ($LASTEXITCODE -ne 0 -or $updaterHelp -notmatch "verify-local") {
-            throw "Updater CLI smoke test failed: $updaterHelp"
-          }
 
           $vsWhere = Join-Path "${env:ProgramFiles(x86)}" "Microsoft Visual Studio\Installer\vswhere.exe"
           if (-not (Test-Path $vsWhere -PathType Leaf)) { throw "Could not locate vswhere.exe." }
           $vsInstall = & $vsWhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace(($vsInstall | Select-Object -First 1))) {
-            throw "Could not locate a Visual Studio x64 C++ toolchain."
-          }
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace(($vsInstall | Select-Object -First 1))) { throw "Could not locate a Visual Studio x64 C++ toolchain." }
           $vsInstall = ($vsInstall | Select-Object -First 1).Trim()
           $redistRoot = Join-Path $vsInstall "VC\Redist\MSVC"
           $crtDirectory = Get-ChildItem -Path $redistRoot -Directory | Sort-Object Name -Descending | ForEach-Object {
@@ -139,12 +125,9 @@ jobs:
           if ($crtDlls.Count -eq 0) { throw "MSVC CRT folder contains no DLLs." }
           Copy-Item -Path (Join-Path $crtDirectory.FullName "*.dll") -Destination $editor -Force
           Copy-Item -Path (Join-Path $crtDirectory.FullName "*.dll") -Destination $runtime -Force
-
           foreach ($dll in @("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll")) {
             foreach ($folder in @($editor, $runtime)) {
-              if (-not (Test-Path (Join-Path $folder $dll) -PathType Leaf)) {
-                throw "Missing MSVC runtime file $dll in $folder"
-              }
+              if (-not (Test-Path (Join-Path $folder $dll) -PathType Leaf)) { throw "Missing MSVC runtime file $dll in $folder" }
             }
           }
 
@@ -152,20 +135,124 @@ jobs:
           Veyra Engine 0.2.0 — Windows x64
           Install Veyra Engine using the setup executable.
           The editor and native runtime are installed as separate components.
-          The runtime includes an initial bgfx Direct3D 11 renderer for 2D
-          rectangle/circle/triangle primitives; packaged visual acceptance is pending.
+          The runtime includes a bgfx Direct3D 11 renderer for 2D primitives and static sprites.
           The editor includes Run Scene (F5) and Stop Runtime (Shift+F5).
-          The updater is a local manifest/signature/package verifier and staging
-          prototype; it does not yet download or apply remote updates.
+          The updater is a local signed-manifest verifier and ZIP staging prototype;
+          it does not yet download or apply remote updates.
           User projects and settings are stored outside the application install folder.
           '@ | Set-Content (Join-Path $stage "PACKAGE-README.txt") -Encoding utf8
+      - name: Show compiler-cache statistics
+        if: always()
+        shell: pwsh
+        run: |
+          sccache --show-stats
+      - name: Upload installer engine payload
+        uses: actions/upload-artifact@v4
+        with:
+          name: veyra-installer-engine-payload
+          path: build/installer-stage/
+          if-no-files-found: error
+          retention-days: 2
 
+  build-updater-payload:
+    name: Build updater and stage installer updater payload
+    runs-on: windows-latest
+    env:
+      SCCACHE_GHA_ENABLED: "true"
+    steps:
+      - name: Check out Veyra Engine
+        uses: actions/checkout@v6
+      - name: Initialize MSVC x64 environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Set up compiler cache
+        uses: mozilla-actions/sccache-action@v0.0.11
+        with:
+          version: "v0.16.0"
+      - name: Cache updater dependencies
+        uses: actions/cache@v4
+        with:
+          path: build/updater/_deps
+          key: veyra-updater-deps-win2025-msvc18-${{ hashFiles('updater/CMakeLists.txt') }}
+          restore-keys: |
+            veyra-updater-deps-win2025-msvc18-
+      - name: Configure updater and security tests
+        shell: pwsh
+        run: |
+          cmake -S updater -B build/updater -G "Ninja Multi-Config" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+      - name: Build updater and tests
+        shell: pwsh
+        run: |
+          cmake --build build/updater --config Release --parallel 2
+      - name: Run updater security tests
+        shell: pwsh
+        run: |
+          ctest --test-dir build/updater -C Release --output-on-failure --verbose
+          if ($LASTEXITCODE -ne 0) { throw "Updater CTest failed with exit code $LASTEXITCODE." }
+      - name: Package updater and run CLI smoke tests
+        shell: pwsh
+        run: |
+          ./scripts/ci/package-updater.ps1
+      - name: Show compiler-cache statistics
+        if: always()
+        shell: pwsh
+        run: |
+          sccache --show-stats
+      - name: Upload updater installer payload
+        uses: actions/upload-artifact@v4
+        with:
+          name: veyra-installer-updater-payload
+          path: build/updater/package/
+          if-no-files-found: error
+          retention-days: 2
+
+  build-installer:
+    name: Assemble, install-test, and package Veyra Engine
+    runs-on: windows-latest
+    needs:
+      - build-engine-payload
+      - build-updater-payload
+    steps:
+      - name: Check out Veyra Engine
+        uses: actions/checkout@v6
+      - name: Download editor/runtime payload
+        uses: actions/download-artifact@v4
+        with:
+          name: veyra-installer-engine-payload
+          path: build/installer-stage
+      - name: Download updater payload
+        uses: actions/download-artifact@v4
+        with:
+          name: veyra-installer-updater-payload
+          path: build/installer-stage/updater
+      - name: Validate complete staged payload
+        shell: pwsh
+        run: |
+          $stage = "$env:GITHUB_WORKSPACE\build\installer-stage"
+          $required = @(
+            "editor\VeyraEditor.exe",
+            "editor\platforms\qwindows.dll",
+            "runtime\VeyraRuntime.exe",
+            "runtime\first-scene.vscene",
+            "updater\VeyraUpdater.exe",
+            "updater\manifest.schema.json",
+            "updater\licenses\Monocypher-LICENCE.md",
+            "updater\licenses\nlohmann-json-LICENSE.MIT",
+            "veyra.ico"
+          )
+          foreach ($relative in $required) {
+            $path = Join-Path $stage $relative
+            if (-not (Test-Path $path -PathType Leaf)) { throw "Installer staging file missing: $path" }
+          }
+          foreach ($licenseName in @("SDL3-LICENSE.txt", "nlohmann-json-LICENSE.MIT", "bgfx-LICENSE", "bx-LICENSE", "bimg-LICENSE")) {
+            if (-not (Test-Path (Join-Path $stage "runtime\licenses\$licenseName") -PathType Leaf)) { throw "Installer runtime license missing: $licenseName" }
+          }
       - name: Install Inno Setup 7.1.0
         shell: pwsh
         run: |
           winget install --id JRSoftware.InnoSetup.7 --exact --version 7.1.0 --silent --accept-source-agreements --accept-package-agreements
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed." }
-
       - name: Compile Windows x64 installer
         shell: pwsh
         run: |
@@ -173,10 +260,7 @@ jobs:
           if ($null -ne $iscc) {
             $isccPath = $iscc.Source
           } else {
-            $candidates = @(
-              "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
-              "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe"
-            )
+            $candidates = @("$env:ProgramFiles\Inno Setup 7\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe")
             $isccPath = $candidates | Where-Object { Test-Path $_ -PathType Leaf } | Select-Object -First 1
           }
           if ([string]::IsNullOrWhiteSpace($isccPath)) { throw "ISCC.exe was not found after installing Inno Setup." }
@@ -187,10 +271,7 @@ jobs:
           } finally {
             Pop-Location
           }
-          if (-not (Test-Path "build/installer/VeyraEngine-Setup-0.2.0-win64.exe" -PathType Leaf)) {
-            throw "Expected installer output was not created."
-          }
-
+          if (-not (Test-Path "build/installer/VeyraEngine-Setup-0.2.0-win64.exe" -PathType Leaf)) { throw "Expected installer output was not created." }
       - name: Install, smoke-test, and uninstall package
         shell: pwsh
         run: |

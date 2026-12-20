@@ -225,3 +225,12 @@ This tracker separates implementation, automated verification, and owner-side ma
 - Updated the runtime implementation record so the standalone Windows Runtime workflow is also triggered by this revision. The updater, installer and runtime workflows are therefore expected to validate the same `main` commit.
 - **Verification status:** this is a source-level fix pending the three Windows Actions runs. Do not mark updater, installer or runtime green until their jobs, tests, packaging and expected artifact uploads finish successfully.
 - The previous installer run [50650851010](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50650851010) was still building the editor/runtime stage when inspected; the new updater-source push will supersede it through the workflow's cancel-in-progress concurrency policy.
+
+
+## 2026-12-20 — Windows CI throughput improvements
+
+- Switched the Windows updater, runtime, editor and installer CMake builds to the Ninja Multi-Config generator and enabled the MSVC compiler launcher through sccache. This is intended to reuse C/C++ compilation results between CI runs while preserving the existing Release configuration and output layout.
+- Added CMake FetchContent dependency-directory caches keyed by the dependency CMake definitions, so pinned dependency source/download state can be reused across runs.
+- Split the Windows Installer Build into parallel engine-payload and updater-payload jobs. A final assembly job downloads both artifacts, validates their required files/licenses, builds the Inno Setup package, and retains the silent install/uninstall and external-user-data preservation tests.
+- Moved updater packaging and CLI smoke checks into `scripts/ci/package-updater.ps1`. The CLI smoke checks now capture process exit codes directly, and the rejected profile-root check uses an existing directory so it exercises the intended USERPROFILE installation policy.
+- **Verification status:** these workflow changes are implementation-only until the new Actions runs complete. No measured speedup is claimed yet; compare the first cached run with the following warm-cache run. All CTest, install/uninstall, artifact and license gates remain required.

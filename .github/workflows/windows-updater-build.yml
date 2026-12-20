@@ -4,10 +4,12 @@ on:
     branches: [main]
     paths:
       - "updater/**"
+      - "scripts/ci/package-updater.ps1"
       - ".github/workflows/windows-updater-build.yml"
   pull_request:
     paths:
       - "updater/**"
+      - "scripts/ci/package-updater.ps1"
       - ".github/workflows/windows-updater-build.yml"
   workflow_dispatch:
 
@@ -22,6 +24,8 @@ jobs:
   build-updater:
     name: Build and test Veyra Updater for Windows x64
     runs-on: windows-latest
+    env:
+      SCCACHE_GHA_ENABLED: "true"
     steps:
       - name: Check out Veyra Engine
         uses: actions/checkout@v6
@@ -29,15 +33,28 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+      - name: Set up compiler cache
+        uses: mozilla-actions/sccache-action@v0.0.11
+        with:
+          version: "v0.16.0"
+      - name: Cache updater dependencies
+        uses: actions/cache@v4
+        with:
+          path: build/updater/_deps
+          key: veyra-updater-deps-win2025-msvc18-${{ hashFiles('updater/CMakeLists.txt') }}
+          restore-keys: |
+            veyra-updater-deps-win2025-msvc18-
       - name: Show tool versions
         shell: pwsh
         run: |
           cmake --version
+          ninja --version
           cl
+          sccache --version
       - name: Configure updater and security tests
         shell: pwsh
         run: |
-          cmake -S updater -B build/updater -A x64 -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          cmake -S updater -B build/updater -G "Ninja Multi-Config" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
       - name: Build updater and tests
         shell: pwsh
         run: |
@@ -46,51 +63,16 @@ jobs:
         shell: pwsh
         run: |
           ctest --test-dir build/updater -C Release --output-on-failure --verbose
-      - name: Stage updater package
+          if ($LASTEXITCODE -ne 0) { throw "Updater CTest failed with exit code $LASTEXITCODE." }
+      - name: Stage updater package and smoke-test CLI
         shell: pwsh
         run: |
-          $exe = "$env:GITHUB_WORKSPACE\build\updater\Release\VeyraUpdater.exe"
-          if (-not (Test-Path $exe -PathType Leaf)) { throw "Updater executable missing: $exe" }
-          $package = "$env:GITHUB_WORKSPACE\build\updater\package"
-          New-Item -ItemType Directory -Force -Path $package | Out-Null
-          Copy-Item $exe $package
-          Copy-Item "updater/manifest.schema.json" $package
-          $licenses = Join-Path $package "licenses"
-          New-Item -ItemType Directory -Force -Path $licenses | Out-Null
-          $monocypherLicense = "$env:GITHUB_WORKSPACE\build\updater\_deps\monocypher-src\LICENCE.md"
-          $jsonLicense = "$env:GITHUB_WORKSPACE\build\updater\_deps\nlohmann_json-src\LICENSE.MIT"
-          foreach ($license in @($monocypherLicense, $jsonLicense)) {
-            if (-not (Test-Path $license -PathType Leaf)) { throw "Third-party license is missing: $license" }
-          }
-          Copy-Item $monocypherLicense (Join-Path $licenses "Monocypher-LICENCE.md")
-          Copy-Item $jsonLicense (Join-Path $licenses "nlohmann-json-LICENSE.MIT")
-          Copy-Item "updater/THIRD_PARTY_NOTICES.md" $package
-          @'
-          Veyra Updater 0.1.0 — Windows x64 verification and ZIP staging prototype
-          The executable validates local signed release manifests, verifies the
-          Ed25519 signature and package SHA-256/size, and can inspect/extract the
-          signed ZIP inventory into a fresh staging folder with per-file re-hashing.
-          It does not modify the active installation or perform apply/rollback.
-          A trusted public key must come from trusted local configuration; never
-          copy a key from the manifest or update bundle.
-          '@ | Set-Content (Join-Path $package "README.txt") -Encoding utf8
-          $help = & $exe --help 2>&1 | Out-String
-          if ($LASTEXITCODE -ne 0 -or $help -notmatch "verify-local" -or $help -notmatch "stage-bundle" -or $help -notmatch "inspect-install") { throw "Updater CLI smoke test failed: $help" }
-          $fakeRoot = Join-Path $env:RUNNER_TEMP "veyra-layout-smoke"
-          foreach ($directory in @("editor", "runtime", "updater")) {
-            New-Item -ItemType Directory -Force -Path (Join-Path $fakeRoot $directory) | Out-Null
-          }
-          foreach ($executable in @("editor\VeyraEditor.exe", "runtime\VeyraRuntime.exe", "updater\VeyraUpdater.exe")) {
-            Set-Content -Path (Join-Path $fakeRoot $executable) -Value "layout-smoke-test" -Encoding ascii
-          }
-          $inspection = & $exe inspect-install --install-root $fakeRoot 2>&1 | Out-String
-          if ($LASTEXITCODE -ne 0 -or $inspection -notmatch "Veyra installation layout validated") {
-            throw "Updater installation-layout smoke test failed: $inspection"
-          }
-          $rejected = & $exe inspect-install --install-root "$env:USERPROFILE\Documents" 2>&1 | Out-String
-          if ($LASTEXITCODE -eq 0 -or $rejected -notmatch "Installation root rejected") {
-            throw "Updater accepted a user Documents path as an installation root: $rejected"
-          }
+          ./scripts/ci/package-updater.ps1
+      - name: Show compiler-cache statistics
+        if: always()
+        shell: pwsh
+        run: |
+          sccache --show-stats
       - name: Upload Windows x64 updater
         uses: actions/upload-artifact@v4
         with:

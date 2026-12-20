@@ -13,6 +13,8 @@ jobs:
   build-editor:
     name: Build and test Veyra Editor for Windows x64
     runs-on: windows-latest
+    env:
+      SCCACHE_GHA_ENABLED: "true"
     steps:
       - name: Check out Veyra Engine
         uses: actions/checkout@v6
@@ -32,15 +34,28 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+      - name: Set up compiler cache
+        uses: mozilla-actions/sccache-action@v0.0.11
+        with:
+          version: "v0.16.0"
+      - name: Cache editor dependencies
+        uses: actions/cache@v4
+        with:
+          path: build/editor/_deps
+          key: veyra-editor-deps-win2025-msvc18-${{ hashFiles('engine/editor/CMakeLists.txt', 'engine/CMakeLists.txt') }}
+          restore-keys: |
+            veyra-editor-deps-win2025-msvc18-
       - name: Show tool versions
         shell: pwsh
         run: |
           cmake --version
+          ninja --version
           qmake --version
+          sccache --version
       - name: Configure editor and tests
         shell: pwsh
         run: |
-          cmake -S engine -B build/editor -A x64 -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" -DVEYRA_ICON_FILE="$env:GITHUB_WORKSPACE\build\veyra.ico" -DBUILD_TESTING=ON -DVEYRA_BUILD_EDITOR=ON -DVEYRA_BUILD_RUNTIME=OFF
+          cmake -S engine -B build/editor -G "Ninja Multi-Config" -DCMAKE_BUILD_TYPE=Release -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" -DVEYRA_ICON_FILE="$env:GITHUB_WORKSPACE\build\veyra.ico" -DBUILD_TESTING=ON -DVEYRA_BUILD_EDITOR=ON -DVEYRA_BUILD_RUNTIME=OFF
       - name: Compile editor and tests
         shell: pwsh
         run: |
@@ -123,6 +138,11 @@ jobs:
           This is an early development build; runtime integration and installer
           are not yet included in this editor-only CI artifact.
           '@ | Set-Content "$env:GITHUB_WORKSPACE\build\editor\package\README.txt" -Encoding utf8
+      - name: Show compiler-cache statistics
+        if: always()
+        shell: pwsh
+        run: |
+          sccache --show-stats
       - name: Upload complete editor application folder
         uses: actions/upload-artifact@v4
         with:

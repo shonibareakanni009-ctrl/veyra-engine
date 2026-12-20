@@ -25,6 +25,8 @@ jobs:
   build-runtime:
     name: Build and test Veyra Runtime for Windows x64
     runs-on: windows-latest
+    env:
+      SCCACHE_GHA_ENABLED: "true"
     steps:
       - name: Check out Veyra Engine
         uses: actions/checkout@v6
@@ -32,15 +34,28 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+      - name: Set up compiler cache
+        uses: mozilla-actions/sccache-action@v0.0.11
+        with:
+          version: "v0.16.0"
+      - name: Cache runtime dependencies
+        uses: actions/cache@v4
+        with:
+          path: build/runtime/_deps
+          key: veyra-runtime-deps-win2025-msvc18-${{ hashFiles('engine/runtime/CMakeLists.txt') }}
+          restore-keys: |
+            veyra-runtime-deps-win2025-msvc18-
       - name: Show tool versions
         shell: pwsh
         run: |
           cmake --version
+          ninja --version
           cl
+          sccache --version
       - name: Configure standalone runtime
         shell: pwsh
         run: |
-          cmake -S engine -B build/runtime -A x64 -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DVEYRA_BUILD_EDITOR=OFF -DVEYRA_BUILD_RUNTIME=ON
+          cmake -S engine -B build/runtime -G "Ninja Multi-Config" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DVEYRA_BUILD_EDITOR=OFF -DVEYRA_BUILD_RUNTIME=ON -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
       - name: Compile runtime and tests
         shell: pwsh
         run: |
@@ -93,6 +108,11 @@ jobs:
           must still be confirmed manually.
           The editor includes Run Scene (F5) and Stop Runtime (Shift+F5).
           '@ | Set-Content "build/runtime/package/README.txt" -Encoding utf8
+      - name: Show compiler-cache statistics
+        if: always()
+        shell: pwsh
+        run: |
+          sccache --show-stats
       - name: Upload runtime package
         uses: actions/upload-artifact@v4
         with:
