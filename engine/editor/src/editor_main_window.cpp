@@ -288,6 +288,23 @@ void EditorMainWindow::createDockPanels()
 
     auto* inspectorTip = new QLabel("Select an object • drag to move • drag handles to resize", inspector);
     inspectorTip->setWordWrap(true);
+    m_colorButton = new QPushButton("Fill: #5D6F89", inspector);
+    m_colorButton->setObjectName("ObjectFillColorButton");
+    m_colorButton->setEnabled(false);
+    m_inspectorForm->addWidget(m_colorButton);
+    connect(m_colorButton, &QPushButton::clicked, this, [this]()
+    {
+        SceneObject* object = m_document->find(m_selectedId);
+        if (object == nullptr) return;
+        const QColor selected = QColorDialog::getColor(QColor(object->fillColor),
+            this, "Choose Object Fill Color");
+        if (!selected.isValid()) return;
+        object->fillColor = selected.name(QColor::HexRgb).toUpper();
+        m_document->markModified();
+        refreshInspector();
+        m_sceneViewport->refresh();
+        updateWindowTitle();
+    });
     m_inspectorForm->addWidget(inspectorTip, 1);
     m_inspectorDock->setWidget(inspector);
     m_inspectorDock->setAllowedAreas(Qt::AllDockWidgetAreas);
@@ -398,6 +415,16 @@ void EditorMainWindow::refreshInspector()
     {
         m_transformFields[i]->setEnabled(object != nullptr);
         m_transformFields[i]->setValue(values[static_cast<size_t>(i)]);
+    }
+    if (m_colorButton != nullptr)
+    {
+        m_colorButton->setEnabled(object != nullptr);
+        const QString color = object ? object->fillColor : QStringLiteral("#5D6F89");
+        m_colorButton->setText(QStringLiteral("Fill: %1").arg(color));
+        const QString textColor = QColor(color).lightness() < 128
+            ? QStringLiteral("white") : QStringLiteral("black");
+        m_colorButton->setStyleSheet(QStringLiteral("QPushButton { background-color: %1; color: %2; }")
+            .arg(color, textColor));
     }
     m_refreshingInspector = false;
 }
