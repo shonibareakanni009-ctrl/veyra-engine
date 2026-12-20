@@ -158,7 +158,7 @@ void SceneViewport::paintEvent(QPaintEvent* event)
         const QRectF bounds(-object.width / 2.0, -object.height / 2.0,
                             object.width, object.height);
         const bool selected = object.id == m_selectedId;
-        painter.setBrush(selected ? QColor(56, 125, 210, 170) : QColor(93, 111, 137, 150));
+        painter.setBrush(QColor(object.fillColor));
         painter.setPen(QPen(selected ? QColor(132, 190, 255) : QColor(151, 164, 184),
                             selected ? 2.0 : 1.0));
         if (object.shape == QStringLiteral("sprite"))
