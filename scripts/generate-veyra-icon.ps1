@@ -7,11 +7,6 @@ function New-VeyraIconPng([int]$Size) {
     $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
     $graphics.Clear([System.Drawing.Color]::Transparent)
     $graphics.ScaleTransform([single]($Size / 256.0),[single]($Size / 256.0))
-    $background = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255,15,27,59))
-    $path = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $path.AddArc(12,12,108,108,180,90); $path.AddArc(136,12,108,108,270,90)
-    $path.AddArc(136,136,108,108,0,90); $path.AddArc(12,136,108,108,90,90)
-    $path.CloseFigure(); $graphics.FillPath($background,$path)
     $orbitPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(190,95,145,205),3)
     $graphics.DrawEllipse($orbitPen,41,41,174,174)
     $arcPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(235,183,244,255),5)
@@ -21,7 +16,7 @@ function New-VeyraIconPng([int]$Size) {
     $vBrush=New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255,75,195,245)); $graphics.FillPolygon($vBrush,$points)
     $node=New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255,124,235,255)); $graphics.FillEllipse($node,202,119,18,18)
     $stream=New-Object System.IO.MemoryStream; $bitmap.Save($stream,[System.Drawing.Imaging.ImageFormat]::Png); $bytes=$stream.ToArray(); $stream.Dispose()
-    $node.Dispose();$vBrush.Dispose();$arcPen.Dispose();$orbitPen.Dispose();$background.Dispose();$path.Dispose();$graphics.Dispose();$bitmap.Dispose()
+    $node.Dispose();$vBrush.Dispose();$arcPen.Dispose();$orbitPen.Dispose();$graphics.Dispose();$bitmap.Dispose()
     return ,$bytes
 }
 $sizes=@(256,128,64,48,32,16);$images=@()
