@@ -20,7 +20,7 @@ This tracker separates implementation, automated verification, and owner-side ma
 | Editor Run/Stop | F5 / Shift+F5, QProcess launch, owned-process stop, output dock implemented; Windows Editor Build passed; **owner manual acceptance still pending** |
 | Branding | Canonical Veyra icon (SVG → ICO) integrated into editor and installer workflows (2026-11-28) |
 | Installer | Inno Setup per-user prototype; silent install/uninstall and external-data preservation CI passed; updater included; owner clean-machine GUI acceptance still pending |
-| Updater | Local manifest verifier (Ed25519, SHA-256) plus signed-inventory ZIP inspection and safe payload staging implemented on main; Windows Updater CI for the new extraction tests is pending; **installation apply/transaction journal/rollback not implemented** |
+| Updater | Local manifest verifier (Ed25519, SHA-256), signed-inventory ZIP extraction to a fresh staging folder, and read-only installation-root inspection (`inspect-install`) implemented on main; current Windows Updater CI pending; **installation apply/transaction journal/rollback not implemented** |
 | Release/update service | Not complete — no remote downloader, transactional apply helper, rollback, release endpoint, or production release key |
 | Website About section | Implemented; website CI passed and Vercel previously reported READY; live click-through remains owner-side |
 
@@ -202,3 +202,15 @@ This tracker separates implementation, automated verification, and owner-side ma
 - **Verification status:** Windows Updater Build is required before calling ZIP staging tested. The current checkpoint is implementation-only until build and CTest pass. No updater installation apply, backup/journal, crash recovery or rollback is claimed.
 - Next Phase 1 tasks: canonical installation-root and layout validation; transaction staging/backup and durable journal; controlled apply; post-apply inventory validation; rollback and interrupted-transaction recovery with fault-injection tests.
 - Issues #4–#8 remain open and are documented as **WAITING FOR OWNER TESTING** in `docs/ISSUES_4_8_TEST_HANDOFF_AETHER.md`; the relevant Windows editor evidence is recorded separately from owner acceptance.
+
+
+## 2026-12-20 — Updater Phase 1 installation inspection checkpoint
+
+- Added `InstallationLayout` validation for a canonical Veyra installation root. It rejects filesystem roots, UNC paths, reparse-point components, missing/empty executables and unexpected directories.
+- A target inside the current user's profile is accepted only at the existing per-user installer location `LocalAppData/Programs/Veyra Engine`; Documents/projects and arbitrary profile paths are rejected.
+- Added the read-only `inspect-install --install-root <path>` CLI command. It prints the validated root and expected editor/runtime/updater executables; it never changes installation files.
+- Added installation-layout tests for an external complete installation, the approved LocalAppData location, profile Documents rejection, missing executables, filesystem roots and a directory symlink where runner privileges permit.
+- Added a Windows Updater workflow smoke test that constructs a fake application layout in runner temp, checks successful inspection, and confirms a Documents path is rejected.
+- The Windows Updater Build on SHA `f65d96df7b6d82534473b6d0244d4f0827319e0e` failed during CMake configuration at the pinned libarchive `libgcc not found` check. This was traced to explicitly setting libarchive's optional `ENABLE_LIBGCC` probe OFF. It is now kept ON for the upstream optional probe; no MinGW libgcc link requirement is added to Veyra.
+- Latest Windows Updater Build after that correction and the new CLI smoke test: [run 50650620978](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50650620978), at SHA `202951e686d8e1e7927b629ba982899cf3dfcdbc` — **in progress at this progress-log update**. Do not claim the new updater suites pass until build, CTest, packaging and artifact upload finish successfully.
+- Next implementation gate after tests pass: durable transaction workspace/journal and backup of only application-owned files; then a controlled apply step with fault-injection rollback/recovery tests. Keep external user projects/settings outside the installation transaction.
