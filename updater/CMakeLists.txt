@@ -74,6 +74,8 @@ set_target_properties(VeyraMonocypher PROPERTIES C_STANDARD 99 C_STANDARD_REQUIR
 add_library(VeyraUpdaterCore STATIC
     src/manifest_verifier.cpp
     src/manifest_verifier.h
+    src/payload_archive.cpp
+    src/payload_archive.h
 )
 target_include_directories(VeyraUpdaterCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(VeyraUpdaterCore
@@ -103,6 +105,14 @@ if(BUILD_TESTING)
     target_compile_features(VeyraUpdaterTests PRIVATE cxx_std_20)
     veyra_updater_warnings(VeyraUpdaterTests)
     add_test(NAME VeyraUpdaterSecurityTests COMMAND VeyraUpdaterTests)
+
+    add_executable(VeyraUpdaterPayloadArchiveTests tests/payload_archive_tests.cpp)
+    target_link_libraries(VeyraUpdaterPayloadArchiveTests
+        PRIVATE VeyraUpdaterCore VeyraMonocypher archive_static bcrypt
+    )
+    target_compile_features(VeyraUpdaterPayloadArchiveTests PRIVATE cxx_std_20)
+    veyra_updater_warnings(VeyraUpdaterPayloadArchiveTests)
+    add_test(NAME VeyraUpdaterPayloadArchiveTests COMMAND VeyraUpdaterPayloadArchiveTests)
 endif()
 
 install(TARGETS VeyraUpdater RUNTIME DESTINATION .)
