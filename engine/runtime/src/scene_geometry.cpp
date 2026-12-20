@@ -13,9 +13,24 @@ namespace Veyra::Runtime
 namespace
 {
 constexpr double Pi = 3.14159265358979323846;
-constexpr std::uint32_t RectangleColor = 0xFF8A9BB5U;
-constexpr std::uint32_t CircleColor = 0xFF73A6D8U;
-constexpr std::uint32_t TriangleColor = 0xFF91B58AU;
+std::uint32_t colorFromHex(const std::string& value)
+{
+    const auto digit = [](char c) -> std::uint32_t
+    {
+        if (c >= '0' && c <= '9') return static_cast<std::uint32_t>(c - '0');
+        if (c >= 'a' && c <= 'f') return static_cast<std::uint32_t>(c - 'a' + 10);
+        return static_cast<std::uint32_t>(c - 'A' + 10);
+    };
+    const auto byte = [&value, &digit](std::size_t offset)
+    {
+        return (digit(value[offset]) << 4U) | digit(value[offset + 1U]);
+    };
+    const std::uint32_t r = byte(1U);
+    const std::uint32_t g = byte(3U);
+    const std::uint32_t b = byte(5U);
+    // bgfx reads the four bytes in memory as R, G, B, A on little-endian hosts.
+    return 0xFF000000U | (b << 16U) | (g << 8U) | r;
+}
 
 struct Point
 {
@@ -70,10 +85,11 @@ SceneGeometry buildSceneGeometry(const SceneDocument& scene,
         const std::uint32_t base = static_cast<std::uint32_t>(geometry.vertices.size());
         const double halfWidth = object.width / 2.0;
         const double halfHeight = object.height / 2.0;
+        const std::uint32_t objectColor = colorFromHex(object.fillColor);
 
         if (object.shape == "rectangle")
         {
-            appendVertex(geometry, object, {-halfWidth, -halfHeight}, RectangleColor);
+            appendVertex(geometry, object, {-halfWidth, -halfHeight}, objectColor);
             appendVertex(geometry, object, { halfWidth, -halfHeight}, RectangleColor);
             appendVertex(geometry, object, { halfWidth,  halfHeight}, RectangleColor);
             appendVertex(geometry, object, {-halfWidth,  halfHeight}, RectangleColor);
@@ -82,7 +98,7 @@ SceneGeometry buildSceneGeometry(const SceneDocument& scene,
         }
         else if (object.shape == "circle")
         {
-            appendVertex(geometry, object, {0.0, 0.0}, CircleColor);
+            appendVertex(geometry, object, {0.0, 0.0}, objectColor);
             for (std::uint32_t segment = 0; segment < circleSegments; ++segment)
             {
                 const double angle = (2.0 * Pi * static_cast<double>(segment)) /
@@ -102,7 +118,7 @@ SceneGeometry buildSceneGeometry(const SceneDocument& scene,
         {
             // Same local points as the editor viewport. Reverse the last two
             // indices so the triangle has consistent counter-clockwise winding.
-            appendVertex(geometry, object, {0.0, halfHeight}, TriangleColor);
+            appendVertex(geometry, object, {0.0, halfHeight}, objectColor);
             appendVertex(geometry, object, {halfWidth, -halfHeight}, TriangleColor);
             appendVertex(geometry, object, {-halfWidth, -halfHeight}, TriangleColor);
             appendTriangle(geometry, base, base + 2U, base + 1U);
