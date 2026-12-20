@@ -126,3 +126,12 @@ Phase 2 implementation is advanced. Phase 2 is not complete until the open accep
 - The remote feature branch still exists because the connected GitHub actions available to Aether do not expose branch deletion. Do not claim it has been deleted; delete it through GitHub's branch controls.
 - Mainline task order remains: #4 viewport resize correctness; #5 compact Inspector and panel controls; #6 Recent Uploads and safe asset deletion; #7 per-object colors; #8 runtime sprite textures as a separately scoped renderer task.
 - For each mainline task, document the plan on main before implementation, test the focused behavior, run the relevant Windows workflows, record exact evidence, and commit the result directly to main.
+
+
+## 2026-12-20 owner test handoff and active development priority
+
+- Issues #4–#8 remain open and are explicitly documented as **WAITING FOR OWNER TESTING**. Automated evidence is recorded with exact commit/workflow identifiers; it is not being used as a substitute for Akanni's visual/manual acceptance.
+- Aether does not need to be available for the developer to continue the already-approved Phase 2 engineering work. The owner authorized the assistant to edit production code directly, commit on `main`, run tests and repair defects within the requested scope. This supersedes the historical note above that Akanni alone writes code; Aether remains the manager/test coordinator role.
+- The updater Phase 1 apply-engine work remains the next active agenda item. The first implementation checkpoint adds signed-inventory ZIP inspection and non-destructive extraction into a fresh staging folder. The work is not verified until the current Windows Updater Build and new archive safety tests pass.
+- Next implementation order: canonical installed-root/layout validation; per-version transaction workspace and durable journal; backup of only application-owned files; controlled apply; installed-inventory validation; rollback/recovery and fault injection. Keep user projects/settings outside the application install root.
+- Do not claim updater apply/rollback functionality or Phase 2 completion until the relevant Windows build, tests and owner acceptance gates pass.
