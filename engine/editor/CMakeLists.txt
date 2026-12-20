@@ -40,6 +40,7 @@ if(BUILD_TESTING)
   target_compile_options(VeyraEditorTests PRIVATE -Wall -Wextra -Wpedantic)
  endif()
  add_test(NAME VeyraSceneDocumentTests COMMAND VeyraEditorTests)
+ set_target_properties(VeyraEditorTests PROPERTIES WIN32_EXECUTABLE FALSE)
 
  qt_add_executable(VeyraSceneViewportTests
   tests/scene_viewport_tests.cpp
@@ -56,6 +57,7 @@ if(BUILD_TESTING)
  else()
   target_compile_options(VeyraSceneViewportTests PRIVATE -Wall -Wextra -Wpedantic)
  endif()
+ set_target_properties(VeyraSceneViewportTests PROPERTIES WIN32_EXECUTABLE FALSE)
  add_test(NAME VeyraSceneViewportInteractionTests COMMAND VeyraSceneViewportTests -v2)
  set_tests_properties(VeyraSceneViewportInteractionTests PROPERTIES
   ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_DEBUG_PLUGINS=1"
