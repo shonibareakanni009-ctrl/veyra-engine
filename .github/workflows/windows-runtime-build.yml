@@ -13,6 +13,7 @@ on:
     paths:
       - "engine/runtime/**"
       - "engine/CMakeLists.txt"
+      - "engine/dependencies.lock.json"
       - "docs/PHASE_2A_RUNTIME.md"
       - ".github/workflows/windows-runtime-build.yml"
   workflow_dispatch:
