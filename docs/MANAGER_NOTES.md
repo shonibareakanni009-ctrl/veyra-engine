@@ -116,3 +116,13 @@ Phase 2 implementation is advanced. Phase 2 is not complete until the open accep
 - #6 [Add a toggleable Recent Uploads panel and safe sprite asset deletion](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/6)
 - #7 [Add per-object color editing and persist colors in scene files](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/7)
 - #8 [Implement native runtime texture rendering for imported sprite objects](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/8)
+
+
+## 2026-12-20 owner direction — main-only development
+
+- Akanni corrected the workflow: do not create or continue feature branches for Veyra work; all further implementation commits are to be made directly on `main`.
+- PR #9 (`fix/editor-assets-colors-runtime-sprites`) was closed without merging. Its candidate code and its CI errors are not part of `main`; do not merge or cherry-pick the entire branch.
+- The current main-branch source was rechecked. The PR-only `QColor` test-target error and bimg `imageParse` mismatch are not defects in the current main source: main does not yet implement those color and runtime-sprite features.
+- The remote feature branch still exists because the connected GitHub actions available to Aether do not expose branch deletion. Do not claim it has been deleted; delete it through GitHub's branch controls.
+- Mainline task order remains: #4 viewport resize correctness; #5 compact Inspector and panel controls; #6 Recent Uploads and safe asset deletion; #7 per-object colors; #8 runtime sprite textures as a separately scoped renderer task.
+- For each mainline task, document the plan on main before implementation, test the focused behavior, run the relevant Windows workflows, record exact evidence, and commit the result directly to main.
