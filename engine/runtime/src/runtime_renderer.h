@@ -6,6 +6,7 @@
 
 #include "scene_geometry.h"
 
+#include <filesystem>
 #include <memory>
 #include <string>
 
@@ -22,6 +23,8 @@ public:
     RuntimeRenderer& operator=(const RuntimeRenderer&) = delete;
 
     bool initialize(SDL_Window* window, const SceneGeometry& geometry,
+                    const std::filesystem::path& sceneDirectory,
+                    const std::filesystem::path& shaderDirectory,
                     std::string* error = nullptr);
     void render(int pixelWidth, int pixelHeight);
     void shutdown() noexcept;
