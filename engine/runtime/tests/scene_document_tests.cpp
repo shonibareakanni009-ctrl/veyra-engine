@@ -68,6 +68,7 @@ void testValidScene()
         check(scene.objects()[0].assetPath == "Assets/hero.png", "relative asset path is preserved");
         check(scene.objects()[1].width == 100.0, "editor-compatible width default is applied");
         check(scene.objects()[1].visible, "visible defaults to true");
+        check(scene.objects()[1].fillColor == "#5D6F89", "legacy scenes receive the opaque default color");
     }
 }
 
@@ -114,6 +115,10 @@ void testInvalidDocuments()
     check(!load(R"json({"format":"veyra-scene","formatVersion":1,"objects":[
       {"id":"bad-visible","name":"Bad","shape":"rectangle","visible":"yes"}
     ]})json", scene, &error), "invalid boolean field types are rejected");
+    check(!load(R"json({"format":"veyra-scene","formatVersion":1,"objects":[
+      {"id":"bad-color","name":"Bad","fillColor":"red"}
+    ]})json", scene, &error), "invalid fill colors are rejected");
+
 }
 
 void testFailedLoadPreservesPreviousScene()
