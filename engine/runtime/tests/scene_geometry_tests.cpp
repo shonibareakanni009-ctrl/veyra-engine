@@ -27,7 +27,7 @@ constexpr std::string_view SceneJson = R"json(
   "format": "veyra-scene",
   "formatVersion": 1,
   "objects": [
-    {"id":"rect","name":"Rect","shape":"rectangle","x":10,"y":20,"width":8,"height":4},
+    {"id":"rect","name":"Rect","shape":"rectangle","fillColor":"#12A4FE","x":10,"y":20,"width":8,"height":4},
     {"id":"circle","name":"Circle","shape":"circle","x":30,"y":40,"width":10,"height":6},
     {"id":"triangle","name":"Triangle","shape":"triangle","x":50,"y":60,"width":12,"height":8,"rotation":90},
     {"id":"hidden","name":"Hidden","shape":"rectangle","visible":false},
@@ -65,6 +65,7 @@ void testWorldCoordinatesAndRotation()
         // Rectangle's first local bottom-left point (-4,-2), translated by (10,20).
         check(near(geometry.vertices[0].x, 6.0F), "rectangle X uses centered local origin");
         check(near(geometry.vertices[0].y, 18.0F), "rectangle Y uses positive-up world coordinates");
+        check(geometry.vertices[0].rgba == 0xFFFEA412U, "per-object hex color is packed as RGBA bytes");
 
         // Triangle begins after 4 rectangle vertices and 13 circle vertices.
         // Its top-center (0,4) rotated +90 degrees around (50,60) becomes (46,60).
