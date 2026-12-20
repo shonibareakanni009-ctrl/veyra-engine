@@ -12,6 +12,7 @@
 - Requires every archive file to match the signed inventory exactly by relative path, size and SHA-256.
 - Rejects absolute/traversal/unsafe paths, links, encrypted and non-regular entries, duplicate Windows paths, unlisted files, missing files and excessive expanded size.
 - Extracts only into a new release-specific staging folder; it never overwrites an existing staging directory or modifies the active installation.
+- Provides read-only `inspect-install` validation for the expected per-user application layout, including canonical paths, reparse-point rejection and user-profile/data-folder protection.
 
 ## ZIP payload contract
 
@@ -30,11 +31,11 @@ VeyraUpdater.exe verify-local --manifest manifest.json --package payload.zip --s
 VeyraUpdater.exe stage-bundle --manifest manifest.json --package payload.zip --staging-dir .\staging --key-id <trusted-id> --public-key-hex <64-hex>
 ```
 
-`verify-local` verifies and stages the package file. `stage-bundle` additionally validates and extracts the ZIP inventory into a fresh `veyra-engine-<version>.payload` folder.
+`verify-local` verifies and stages the package file. `stage-bundle` additionally validates and extracts the ZIP inventory into a fresh `veyra-engine-<version>.payload` folder. `inspect-install` checks an existing installation layout without changing it.
 
 ## Not implemented yet
 
-The updater does not yet inspect or authenticate the installed Veyra installation, replace files, create transaction backups or journals, apply updates, recover after interruption, perform rollback, coordinate editor/runtime processes, or restart the editor. It does not download remote updates or provide an integrated UI.
+The updater can now inspect the expected installation layout, but it does not yet authenticate installed file contents or replace files. It does not create transaction backups or journals, apply updates, recover after interruption, perform rollback, coordinate editor/runtime processes, or restart the editor. It does not download remote updates or provide an integrated UI.
 
 **Do not use this prototype to update a real installation.** The active installation is not modified by the current commands.
 
