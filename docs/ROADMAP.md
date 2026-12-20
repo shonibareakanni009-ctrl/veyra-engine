@@ -1,6 +1,6 @@
 # Veyra Engine — Roadmap
 
-**Last updated:** 2026-12-02  
+**Last updated:** 2026-12-20  
 **Status:** Phase 1 Verified. Phase 2 — Runtime, installation, and update foundation — is CURRENT (implementation advanced; several owner acceptance gates still open).
 
 ## Guiding rule
@@ -47,8 +47,8 @@ Do not move to the next milestone until the current milestone has working code, 
 
 Phase 2 delivers the first native run path and establishes a dependable way to install and maintain Veyra. Runtime work is the critical path; installer/updater architecture and automation are planned in parallel. The first supported distribution target is Windows x64. Other targets must be added only after their build and packaging paths are validated.
 
-**Current honest snapshot (2026-12-02):**  
-Runtime base, geometry, bgfx renderer, Editor Run/Stop, installer prototype, and local updater verification are implemented with Windows CI evidence. Owner-side visual acceptance for renderer and Run/Stop is still open. Offline updater apply/extract/rollback has started (Phase 1 foundation only) and is not complete. Full end-to-end acceptance has not passed. See `docs/PROGRESS.md` for the live tracker.
+**Current honest snapshot (2026-12-20):**  
+Runtime base, editor Run/Stop, installer prototype, and local update verification are implemented. Issues #4–#8 have new code on main and are waiting for owner testing; runtime sprite CI is still being repaired/verified. The updater now has signed-inventory ZIP extraction into a fresh staging folder, but does not modify the active installation. Transactional apply, backup/journal, crash recovery and rollback remain unimplemented. Full end-to-end acceptance has not passed. See `docs/PROGRESS.md` for current test evidence.
 
 ### 2A — Runtime vertical slice
 
@@ -80,9 +80,9 @@ Runtime base, geometry, bgfx renderer, Editor Run/Stop, installer prototype, and
 | 2C.1 | Define version manifest and release channels | Local manifest schema exists; schema v2 inventory added 2026-12-02 |
 | 2C.2 | Automate release packaging with GitHub Actions | Installer/runtime packaging workflows exist; tagged public release process not complete |
 | 2C.3 | Verify update metadata and package integrity | Local Ed25519 + SHA-256 verification implemented and tested |
-| 2C.4 | Implement update check, download, and staging | Local staging exists; remote download not implemented |
-| 2C.5 | Apply updates through a separate helper process | **Not implemented** — Phase 1 apply engine foundation started 2026-12-02 |
-| 2C.6 | Implement failure recovery/rollback | **Not implemented** |
+| 2C.4 | Implement update check, download, and staging | Local signed-package verification and signed-inventory ZIP extraction into a fresh staging folder implemented; remote download/update check not implemented; new ZIP tests awaiting CI |
+| 2C.5 | Apply updates through a separate helper process | **Not implemented** — Phase 1 staging step added 2026-12-20; safe installation-root inspection, transactional apply and separate helper remain next |
+| 2C.6 | Implement failure recovery/rollback | **Not implemented** — transaction journal, crash recovery and rollback tests remain outstanding |
 | 2C.7 | Add user-visible update controls | **Not implemented** |
 
 ### 2D — End-to-end verification
@@ -138,3 +138,11 @@ Runtime base, geometry, bgfx renderer, Editor Run/Stop, installer prototype, and
 ## Timeline honesty
 
 No release dates are promised until the build, packaging, installation, update, and recovery processes are reliable and repeatable. A planned milestone is not complete until its acceptance evidence exists.
+
+
+## 2026-12-20 updater execution update
+
+- The next active engineering priority is Phase 1 of the offline updater, as set out in the manager's active focus and the apply-engine plan.
+- Signed ZIP inventory inspection and non-destructive extraction to a fresh staging folder are implemented on main. The new Windows Updater Build/CTest result is the verification gate.
+- No installation replacement, backup, journal, rollback, remote download, editor restart or production update endpoint is claimed complete.
+- Issues #4–#8 are waiting for owner testing; their automated CI results and manual acceptance steps are documented separately. They do not block continued updater implementation.
