@@ -44,7 +44,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/runtime/_deps
-          key: veyra-runtime-deps-win2025-msvc18-${{ hashFiles('engine/runtime/CMakeLists.txt') }}
+          key: veyra-runtime-deps-win2025-msvc18-${{ hashFiles('engine/runtime/CMakeLists.txt', 'engine/CMakeLists.txt', 'engine/dependencies.lock.json') }}
           restore-keys: |
             veyra-runtime-deps-win2025-msvc18-
       - name: Show tool versions
