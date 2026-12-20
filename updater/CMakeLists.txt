@@ -35,11 +35,16 @@ foreach(option_name
     ENABLE_MBEDTLS ENABLE_NETTLE ENABLE_OPENSSL ENABLE_MD ENABLE_LIBB2
     ENABLE_LZ4 ENABLE_LZO ENABLE_LZMA ENABLE_ZSTD ENABLE_ZLIB ENABLE_BZip2
     ENABLE_LIBXML2 ENABLE_BSDXML ENABLE_EXPAT ENABLE_WIN32_XMLLITE
-    ENABLE_PCREPOSIX ENABLE_PCRE2POSIX ENABLE_LIBGCC ENABLE_CNG
+    ENABLE_PCREPOSIX ENABLE_PCRE2POSIX ENABLE_CNG
     ENABLE_TAR ENABLE_CPIO ENABLE_CAT ENABLE_UNZIP ENABLE_XATTR ENABLE_ACL
     ENABLE_ICONV ENABLE_TEST ENABLE_COVERAGE ENABLE_INSTALL)
     set(${option_name} OFF CACHE BOOL "" FORCE)
 endforeach()
+# Keep libarchive's optional libgcc detection enabled. Its pinned Windows
+# CMakeLists emits a fatal error when ENABLE_LIBGCC is explicitly OFF while
+# probing POSIX regex fallbacks. MSVC does not require MinGW libgcc here; the
+# enabled option only permits the upstream optional find_package probe.
+set(ENABLE_LIBGCC ON CACHE BOOL "Allow libarchive's optional libgcc probe" FORCE)
 FetchContent_Declare(
     libarchive
     GIT_REPOSITORY https://github.com/libarchive/libarchive.git
