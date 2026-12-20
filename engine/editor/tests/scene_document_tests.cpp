@@ -21,6 +21,9 @@ private slots:
     void rejectsUnsafeSpriteAssetPaths();
     void rejectsInvalidObjectDimensions();
     void rejectsDuplicateObjectIds();
+    void preservesFillColorAcrossSaveLoad();
+    void loadsLegacySceneWithDefaultFillColor();
+    void rejectsInvalidFillColorWithoutReplacingOpenScene();
 };
 
 void SceneDocumentTests::savesAndLoadsScene()
@@ -61,6 +64,7 @@ void SceneDocumentTests::savesAndLoadsScene()
     QCOMPARE(restored->scaleY, 0.75);
     QCOMPARE(restored->width, 180.0);
     QCOMPARE(restored->height, 72.5);
+    QCOMPARE(restored->fillColor, QStringLiteral("#5D6F89"));
 }
 
 void SceneDocumentTests::rejectsUnsupportedVersionWithoutChangingOpenScene()
@@ -210,6 +214,62 @@ void SceneDocumentTests::rejectsUnsafeSpriteAssetPaths()
     QCOMPARE(document.objects().size(), 1);
     QCOMPARE(document.objects().first().id, preservedId);
 }
+
+
+void SceneDocumentTests::preservesFillColorAcrossSaveLoad()
+{
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    Veyra::SceneDocument source;
+    const QString firstId = source.objects().first().id;
+    source.find(firstId)->fillColor = QStringLiteral("#12A4FE");
+    const QString secondId = source.addObject(QStringLiteral("Second")).id;
+    source.find(secondId)->fillColor = QStringLiteral("#E35C27");
+    const QString path = temporaryDirectory.filePath(QStringLiteral("colors.vscene"));
+    QString error;
+    QVERIFY2(source.save(path, &error), qPrintable(error));
+    Veyra::SceneDocument loaded;
+    QVERIFY2(loaded.load(path, &error), qPrintable(error));
+    QCOMPARE(loaded.find(firstId)->fillColor, QStringLiteral("#12A4FE"));
+    QCOMPARE(loaded.find(secondId)->fillColor, QStringLiteral("#E35C27"));
+}
+
+void SceneDocumentTests::loadsLegacySceneWithDefaultFillColor()
+{
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString path = temporaryDirectory.filePath(QStringLiteral("legacy.vscene"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    const QByteArray contents =
+        R"({"format":"veyra-scene","formatVersion":1,"objects":[{"id":"legacy","name":"Legacy","shape":"rectangle"}]})";
+    QCOMPARE(file.write(contents), static_cast<qint64>(contents.size()));
+    file.close();
+    Veyra::SceneDocument loaded;
+    QString error;
+    QVERIFY2(loaded.load(path, &error), qPrintable(error));
+    QCOMPARE(loaded.objects().first().fillColor, QStringLiteral("#5D6F89"));
+}
+
+void SceneDocumentTests::rejectsInvalidFillColorWithoutReplacingOpenScene()
+{
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString path = temporaryDirectory.filePath(QStringLiteral("bad-color.vscene"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    const QByteArray contents =
+        R"({"format":"veyra-scene","formatVersion":1,"objects":[{"id":"bad","name":"Bad","fillColor":"red"}]})";
+    QCOMPARE(file.write(contents), static_cast<qint64>(contents.size()));
+    file.close();
+    Veyra::SceneDocument loaded;
+    const QString originalId = loaded.objects().first().id;
+    QString error;
+    QVERIFY(!loaded.load(path, &error));
+    QVERIFY(!error.isEmpty());
+    QCOMPARE(loaded.objects().first().id, originalId);
+}
+
 
 QTEST_GUILESS_MAIN(SceneDocumentTests)
 #include "scene_document_tests.moc"
