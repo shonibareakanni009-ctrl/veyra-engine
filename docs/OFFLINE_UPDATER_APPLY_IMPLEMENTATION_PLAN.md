@@ -1,6 +1,6 @@
 # Veyra Offline Updater — Apply Engine Implementation Plan
 
-**Status:** Planning checkpoint — committed before apply-engine implementation.
+**Status:** Phase 1 implementation in progress — signed ZIP inspection and safe payload staging are implemented on main; installation transaction/apply/rollback are not implemented.
 **Target:** Windows x64, per-user Veyra installation, offline update bundles.
 **Baseline:** VeyraUpdater.exe currently validates a local signed manifest, verifies the Ed25519 signature and package SHA-256/size, then copies the package into a staging directory. It does not extract or apply it.
 
@@ -14,7 +14,14 @@
 | 3 — Product integration | Installer packaging, Start Menu shortcut, editor Help menu launch, update history/version display | Installed product exposes the updater end-to-end |
 | 4 — Release readiness | Windows CI transaction tests, clean-install/update/rollback smoke test, operator documentation | All acceptance criteria below pass |
 
-Phase 0 is substantially implemented. Work now starts at Phase 1. Do not describe the updater as complete until Phases 1–4 pass.
+Phase 0 is substantially implemented. Phase 1 is now active. The first implementation checkpoint is committed:
+- Two-pass ZIP inspection and extraction against the signed per-file inventory.
+- ZIP-only reader with no outer filter support; version-1 payloads are ZIP STORE entries.
+- Rejection of unsafe paths, links, encrypted/non-regular entries, duplicate Windows paths, unlisted/missing files and expanded-size violations.
+- Per-file size and SHA-256 re-verification after extraction into a fresh version-specific staging directory.
+- No-overwrite behavior and cleanup of partial staging output on failure.
+
+The current CLI exposes `stage-bundle`. It does not modify the active installation. Runtime CI evidence for the new archive tests is still pending; do not mark this checkpoint verified until Windows Updater Build and tests pass. The remaining Phase 1 work is installation-root validation, transaction journal/backup, apply, post-apply validation, crash recovery and rollback. Do not describe the updater as complete until Phases 1–4 pass.
 
 ## 1. Installed application layout
 
@@ -131,3 +138,24 @@ CI must build with MSVC x64 and run the full test suite. Installer smoke tests m
 The updater is only called functional when a real Windows test installation can apply a valid offline bundle, replace the editor/runtime files, preserve user data, restart successfully, reject tampered bundles without changing the installation, and restore the previous working version after a deliberately induced failure.
 
 A successful compile, CLI help check, or manifest-verification test alone does not satisfy this definition.
+
+
+## Phase 1 implementation checkpoint — signed ZIP extraction (2026-12-20)
+
+**Code scope committed to `main`:** `payload_archive.h/.cpp`, `payload_archive_tests.cpp`, CLI `stage-bundle`, and updater CMake wiring.
+
+**Safety design:**
+- Verify the complete archive's declared size and SHA-256 before opening it.
+- First pass enumerates every ZIP entry and checks the whole inventory before creating any extraction directory.
+- Only ZIP format is enabled; no auto-detected TAR/7z/RAR or outer filters are accepted.
+- File entries must be regular files. Hardlinks, symlinks and encrypted entries are rejected.
+- Every file path must be an allowed `editor/` or `runtime/` relative path, exactly match inventory casing and be unique under Windows case-insensitive comparison.
+- Directory entries are allowed only for implied inventory parent folders.
+- Archive entry count and total expanded bytes are bounded; each file's declared and written size must match inventory.
+- Second pass writes into a newly created version-specific directory with no reparse-point components and CREATE_NEW file semantics. Existing stage directories/files are never overwritten.
+- Each extracted file is hashed again. The source archive digest is rechecked after extraction.
+- Any failure removes the new staging tree only; no live installation paths are opened for writing.
+
+**Automated test coverage added:** valid editor/runtime payload, traversal, unlisted entry, symlink, case-insensitive duplicate, missing inventory file, post-extraction hash mismatch, non-ZIP input, and existing-stage overwrite refusal.
+
+**Current gate:** Windows Updater Build and archive test results must pass at the recorded commit before this checkpoint is called verified. This checkpoint does not implement installation discovery, backup, apply, journaling, rollback, recovery, process coordination or restart.
