@@ -20,7 +20,7 @@ This tracker separates implementation, automated verification, and owner-side ma
 | Editor Run/Stop | F5 / Shift+F5, QProcess launch, owned-process stop, output dock implemented; Windows Editor Build passed; **owner manual acceptance still pending** |
 | Branding | Canonical Veyra icon (SVG → ICO) integrated into editor and installer workflows (2026-11-28) |
 | Installer | Inno Setup per-user prototype; silent install/uninstall and external-data preservation CI passed; updater included; owner clean-machine GUI acceptance still pending |
-| Updater | Local verifier/stager (manifest, Ed25519, SHA-256) implemented; Phase 1 apply-engine foundation started 2026-12-02 (libarchive ZIP pin + manifest schema v2 inventory validation); **extract/apply/rollback not implemented yet** |
+| Updater | Local manifest verifier (Ed25519, SHA-256) plus signed-inventory ZIP inspection and safe payload staging implemented on main; Windows Updater CI for the new extraction tests is pending; **installation apply/transaction journal/rollback not implemented** |
 | Release/update service | Not complete — no remote downloader, transactional apply helper, rollback, release endpoint, or production release key |
 | Website About section | Implemented; website CI passed and Vercel previously reported READY; live click-through remains owner-side |
 
@@ -188,3 +188,17 @@ This tracker separates implementation, automated verification, and owner-side ma
 - Issue #7: editor colour persistence tests passed in Editor Build #87. Runtime colour parity still needs runtime workflow and visual confirmation.
 - Issue #8: Windows Runtime Build #69 built the runtime executable and shader compiler but failed linking the sprite-asset test because bimg core symbols were missing from the final link. Added `bimg` to `VeyraRuntimeCore` dependencies in the following commit; the corrected runtime workflow must pass before sprite rendering is offered for owner testing.
 - Aether need not block the next engineering task on these manual checks. Continue with the active Phase 2 updater priority while keeping all five issues on the owner-test waiting list.
+
+
+## 2026-12-20 — Offline updater Phase 1 ZIP staging implementation
+
+- Continued the active updater priority documented in `MANAGER_NOTES.md` and `OFFLINE_UPDATER_APPLY_IMPLEMENTATION_PLAN.md`.
+- Added `payload_archive.h/.cpp`: a two-pass ZIP-only reader. Pass one validates the entire archive against the signed per-file inventory before creating an extraction folder. Pass two extracts to a fresh version-specific staging directory using no-overwrite file creation.
+- Rejects unsafe/absolute/traversal paths, links, encrypted or non-regular entries, duplicate case-insensitive paths, unlisted/missing files, inventory case mismatches, size mismatches and expanded payloads over 2 GiB.
+- Directory entries are accepted only for folders implied by signed inventory paths. Payload file sizes and SHA-256 values are checked again after extraction; the source archive digest is rechecked afterwards.
+- Added `stage-bundle` CLI while retaining the legacy `verify-local` command. Neither command modifies the active installation.
+- Added `payload_archive_tests.cpp` covering a valid editor/runtime ZIP, traversal, unlisted paths, symlink, duplicate path, missing file, wrong extracted hash, non-ZIP input and existing-stage protection.
+- Updated updater README, trust notes, implementation plan, owner acceptance checklist, and Windows workflow packaging text.
+- **Verification status:** Windows Updater Build is required before calling ZIP staging tested. The current checkpoint is implementation-only until build and CTest pass. No updater installation apply, backup/journal, crash recovery or rollback is claimed.
+- Next Phase 1 tasks: canonical installation-root and layout validation; transaction staging/backup and durable journal; controlled apply; post-apply inventory validation; rollback and interrupted-transaction recovery with fault-injection tests.
+- Issues #4–#8 remain open and are documented as **WAITING FOR OWNER TESTING** in `docs/ISSUES_4_8_TEST_HANDOFF_AETHER.md`; the relevant Windows editor evidence is recorded separately from owner acceptance.
