@@ -42,36 +42,22 @@ std::wstring getEnvironment(const wchar_t* name)
     return value;
 }
 
-class EnvironmentOverride final
-{
-public:
-    EnvironmentOverride(const wchar_t* name, const std::wstring& value)
-        : m_name(name), m_previous(getEnvironment(name)),
-          m_wasSet(!m_previous.empty())
-    {
-        if (!SetEnvironmentVariableW(m_name.c_str(), value.c_str()))
-            throw std::runtime_error("Could not set test environment variable.");
-    }
-    ~EnvironmentOverride()
-    {
-        SetEnvironmentVariableW(m_name.c_str(),
-            m_wasSet ? m_previous.c_str() : nullptr);
-    }
-    EnvironmentOverride(const EnvironmentOverride&) = delete;
-    EnvironmentOverride& operator=(const EnvironmentOverride&) = delete;
-private:
-    std::wstring m_name;
-    std::wstring m_previous;
-    bool m_wasSet = false;
-};
-
 struct Workspace
 {
     std::filesystem::path root;
     std::filesystem::path profile;
     std::filesystem::path localAppData;
+    std::wstring oldProfile;
+    std::wstring oldLocalAppData;
+    bool hadProfile = false;
+    bool hadLocalAppData = false;
+
     Workspace()
     {
+        oldProfile = getEnvironment(L"USERPROFILE");
+        oldLocalAppData = getEnvironment(L"LOCALAPPDATA");
+        hadProfile = !oldProfile.empty();
+        hadLocalAppData = !oldLocalAppData.empty();
         const auto token = std::chrono::steady_clock::now().time_since_epoch().count();
         root = std::filesystem::temp_directory_path() /
             ("veyra-install-layout-" + std::to_string(token));
@@ -81,15 +67,11 @@ struct Workspace
     }
     ~Workspace()
     {
+        SetEnvironmentVariableW(L"USERPROFILE", hadProfile ? oldProfile.c_str() : nullptr);
+        SetEnvironmentVariableW(L"LOCALAPPDATA",
+            hadLocalAppData ? oldLocalAppData.c_str() : nullptr);
         std::error_code ignored;
         std::filesystem::remove_all(root, ignored);
-    }
-    std::unique_ptr<EnvironmentOverride> overrideProfile()
-    {
-        auto profileOverride =
-            std::make_unique<EnvironmentOverride>(L"USERPROFILE", profile.wstring());
-        // LOCALAPPDATA is stored in a second static override in the test process.
-        return profileOverride;
     }
     void setProfileEnvironment()
     {
