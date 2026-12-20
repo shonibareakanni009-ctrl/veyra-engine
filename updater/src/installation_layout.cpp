@@ -15,6 +15,7 @@
 #include <cwctype>
 #include <string>
 #include <system_error>
+#include <utility>
 
 namespace Veyra::Updater
 {
