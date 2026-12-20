@@ -50,15 +50,23 @@ jobs:
         run: |
           $viewportTestExe = Join-Path "$env:GITHUB_WORKSPACE\build\editor\editor\Release" "VeyraSceneViewportTests.exe"
           if (-not (Test-Path $viewportTestExe -PathType Leaf)) { throw "Viewport test executable missing: $viewportTestExe" }
+          $stdoutPath = Join-Path "$env:GITHUB_WORKSPACE\build\editor" "viewport-test.stdout.log"
+          $stderrPath = Join-Path "$env:GITHUB_WORKSPACE\build\editor" "viewport-test.stderr.log"
+          Remove-Item $stdoutPath, $stderrPath -Force -ErrorAction SilentlyContinue
           $env:QT_QPA_PLATFORM = "offscreen"
           $env:QT_DEBUG_PLUGINS = "1"
-          & $viewportTestExe -v2 2>&1 | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\build\editor\viewport-test-output.log"
-          $viewportExitCode = $LASTEXITCODE
-          Write-Host "Viewport test process exit code: $viewportExitCode"
-          if ($viewportExitCode -ne 0) {
-            Write-Host "----- Direct viewport test output -----"
-            Get-Content "$env:GITHUB_WORKSPACE\build\editor\viewport-test-output.log" -Raw | Write-Host
-            throw "Viewport interaction test failed with exit code $viewportExitCode."
+          $process = Start-Process -FilePath $viewportTestExe -ArgumentList @("-v2") -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+          Write-Host "Viewport test process exit code: $($process.ExitCode)"
+          foreach ($logPath in @($stdoutPath, $stderrPath)) {
+            if (Test-Path $logPath -PathType Leaf) {
+              Write-Host "----- $([IO.Path]::GetFileName($logPath)) -----"
+              Get-Content $logPath -Raw | Write-Host
+            } else {
+              Write-Host "No output file was created: $logPath"
+            }
+          }
+          if ($process.ExitCode -ne 0) {
+            throw "Viewport interaction test failed with exit code $($process.ExitCode)."
           }
       - name: Run scene document and viewport interaction tests
         shell: pwsh
@@ -66,7 +74,7 @@ jobs:
           ctest --test-dir build/editor -C Release --output-on-failure --verbose
           $ctestExitCode = $LASTEXITCODE
           if ($ctestExitCode -ne 0) {
-            $lastTestLog = Join-Path "$env:GITHUB_WORKSPACE\\build\\editor\\Testing\\Temporary" "LastTest.log"
+            $lastTestLog = Join-Path "$env:GITHUB_WORKSPACE\build\editor\Testing\Temporary" "LastTest.log"
             if (Test-Path $lastTestLog -PathType Leaf) {
               Write-Host "----- CTest LastTest.log -----"
               Get-Content $lastTestLog -Raw | Write-Host
