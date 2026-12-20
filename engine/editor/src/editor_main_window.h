@@ -9,6 +9,7 @@
 
 #include <QMainWindow>
 #include <memory>
+#include <array>
 
 class QAction;
 class QCloseEvent;
@@ -17,6 +18,10 @@ class QPlainTextEdit;
 class QProcess;
 class QDoubleSpinBox;
 class QTreeWidget;
+class QListWidget;
+class QMenu;
+class QPushButton;
+class QBoxLayout;
 
 namespace Veyra
 {
@@ -36,6 +41,13 @@ private:
     void createMenus();
     void createToolbar();
     void createDockPanels();
+    void restoreWindowLayout();
+    void resetWindowLayout();
+    void refreshRecentUploads();
+    void removeSelectedRecentUpload();
+    QString sceneAssetsDirectory() const;
+    bool resolveSceneAssetPath(const QString& relativePath, QString* absolutePath) const;
+    int assetReferenceCount(const QString& relativePath, const QString& excludingObjectId = {}) const;
     void refreshHierarchy();
     void selectObject(const QString& id);
     void refreshInspector();
@@ -61,6 +73,14 @@ private:
     SceneViewport* m_sceneViewport = nullptr;
     QTreeWidget* m_hierarchy = nullptr;
     QDockWidget* m_inspectorDock = nullptr;
+    QDockWidget* m_hierarchyDock = nullptr;
+    QDockWidget* m_assetBrowserDock = nullptr;
+    QDockWidget* m_recentUploadsDock = nullptr;
+    QMenu* m_panelsMenu = nullptr;
+    QListWidget* m_recentUploadsList = nullptr;
+    QPushButton* m_removeRecentUploadButton = nullptr;
+    QBoxLayout* m_inspectorForm = nullptr;
+    std::array<QWidget*, 7> m_transformColumns{};
     QDoubleSpinBox* m_transformFields[7]{};
     QString m_selectedId;
     bool m_refreshingInspector = false;
@@ -68,5 +88,6 @@ private:
     QAction* m_runSceneAction = nullptr;
     QAction* m_stopRuntimeAction = nullptr;
     QPlainTextEdit* m_outputLog = nullptr;
+    QDockWidget* m_outputDock = nullptr;
 };
 } // namespace Veyra
