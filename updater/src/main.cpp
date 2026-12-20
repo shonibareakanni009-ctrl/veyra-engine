@@ -3,6 +3,7 @@
  * @brief Local fail-closed manifest and package verification/staging CLI.
  */
 #include "manifest_verifier.h"
+#include "payload_archive.h"
 
 #include <array>
 #include <iostream>
@@ -13,13 +14,14 @@ namespace
 void printUsage()
 {
     std::cout
-        << "Veyra Updater 0.1.0 — local verification prototype\n"
+        << "Veyra Updater 0.1.0 — local verification and bundle staging\n"
         << "Usage:\n"
         << "  VeyraUpdater verify-local --manifest <manifest.json> --package <package>\n"
+        << "  VeyraUpdater stage-bundle --manifest <manifest.json> --package <payload.zip>\n"
         << "      --staging-dir <directory> --key-id <trusted-id> --public-key-hex <64-hex>\n\n"
-        << "The key must be supplied by a trusted local configuration, never copied from\n"
-        << "the manifest or downloaded from the update server. This prototype does not\n"
-        << "download or apply packages; it verifies and stages a local package only.\n";
+        << "The key must come from trusted local configuration, never from the manifest.\n"
+        << "stage-bundle verifies and extracts only ZIP files listed in the signed inventory.\n"
+        << "This version does not modify the active installation or perform rollback.\n";
 }
 
 bool readOption(int argc, char* argv[], int& index, std::string& output)
@@ -38,7 +40,8 @@ int main(int argc, char* argv[])
         printUsage();
         return 0;
     }
-    if (argc < 2 || std::string(argv[1]) != "verify-local")
+    if (argc < 2 || (std::string(argv[1]) != "verify-local" &&
+                     std::string(argv[1]) != "stage-bundle"))
     {
         printUsage();
         return 2;
@@ -107,15 +110,22 @@ int main(int argc, char* argv[])
     }
 
     std::filesystem::path stagedPath;
-    if (!Veyra::Updater::stageVerifiedPackage(packagePath, manifest,
-                                               stagingDirectory, stagedPath, &error))
+    const std::string command = argv[1];
+    const bool staged = command == "stage-bundle"
+        ? Veyra::Updater::extractVerifiedPayloadArchive(
+            packagePath, manifest, stagingDirectory, stagedPath, &error)
+        : Veyra::Updater::stageVerifiedPackage(
+            packagePath, manifest, stagingDirectory, stagedPath, &error);
+    if (!staged)
     {
         std::cerr << "Package rejected: " << error << '\n';
         return 6;
     }
 
-    std::cout << "Manifest signature valid. Package digest and size valid.\n"
-              << "Verified package staged at: " << stagedPath.string() << '\n'
-              << "No executable was launched and no installation files were changed.\n";
+    std::cout << "Manifest signature and package digest are valid.\n";
+    if (command == "stage-bundle")
+        std::cout << "Every ZIP entry matched the signed inventory.\n";
+    std::cout << "Verified content staged at: " << stagedPath.string() << '\n'
+              << "No installation files were changed.\n";
     return 0;
 }
