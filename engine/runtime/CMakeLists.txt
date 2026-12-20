@@ -11,7 +11,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 include(FetchContent)
 include(CTest)
 
-# SDL3 3.4.18 — immutable official release archive, verified by SHA-256.
+# SDL3 — immutable official release archive, version and hash from dependencies.lock.json.
 set(SDL_SHARED OFF CACHE BOOL "Build SDL3 as a shared library" FORCE)
 set(SDL_STATIC ON CACHE BOOL "Build SDL3 as a static library" FORCE)
 set(SDL_TEST_LIBRARY OFF CACHE BOOL "Do not build SDL3 test library" FORCE)
@@ -21,18 +21,18 @@ set(SDL_INSTALL OFF CACHE BOOL "Do not install SDL3 separately" FORCE)
 
 FetchContent_Declare(
     SDL3
-    URL https://github.com/libsdl-org/SDL/releases/download/release-3.4.18/SDL3-3.4.18.tar.gz
-    URL_HASH SHA256=9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3
+    URL "${VEYRA_SDL3_URL}"
+    URL_HASH SHA256=${VEYRA_SDL3_SHA256}
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 
-# nlohmann/json 3.12.0 — header-only parser, pinned and hash-verified.
+# nlohmann/json — header-only parser, version and hash from dependencies.lock.json.
 set(JSON_BuildTests OFF CACHE INTERNAL "")
 set(JSON_Install OFF CACHE INTERNAL "")
 FetchContent_Declare(
     nlohmann_json
-    URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
-    URL_HASH SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa
+    URL "${VEYRA_JSON_URL}"
+    URL_HASH SHA256=${VEYRA_JSON_SHA256}
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 
@@ -55,8 +55,8 @@ set(BGFX_CONFIG_VIDEO OFF CACHE BOOL "Disable optional video decoding" FORCE)
 
 FetchContent_Declare(
     bgfx_cmake
-    GIT_REPOSITORY https://github.com/bkaradzic/bgfx.cmake.git
-    GIT_TAG eb88f6be55ae223966698c802542c24b0d93fd25
+    GIT_REPOSITORY "${VEYRA_BGFX_REPOSITORY}"
+    GIT_TAG "${VEYRA_BGFX_COMMIT}"
     GIT_SHALLOW FALSE
     GIT_SUBMODULES_RECURSE TRUE
 )
