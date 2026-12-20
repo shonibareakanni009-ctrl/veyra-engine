@@ -11,6 +11,7 @@
 #include "installation_layout.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cwctype>
 #include <string>
 #include <system_error>
@@ -96,9 +97,10 @@ bool requireRegularExecutable(const std::filesystem::path& path, std::string* er
         (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0U ||
         (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0U)
         return fail(error, "A required Veyra executable is missing or unsafe.");
-    const std::uint64_t size = std::filesystem::file_size(path);
-    if (size == 0U)
-        return fail(error, "A required Veyra executable is empty.");
+    std::error_code ec;
+    const std::uintmax_t size = std::filesystem::file_size(path, ec);
+    if (ec || size == 0U)
+        return fail(error, "A required Veyra executable is empty or inaccessible.");
     return true;
 }
 } // namespace
@@ -133,11 +135,13 @@ bool inspectInstallationRoot(const std::filesystem::path& requestedRoot,
         return false;
 
     const std::filesystem::path userProfile = environmentPath(L"USERPROFILE");
-    if (!userProfile.empty())
+    if (userProfile.empty())
+        return fail(error, "The current user's profile path is unavailable; refusing to guess whether the target is user data.");
+
     {
         const std::filesystem::path canonicalProfile =
             std::filesystem::weakly_canonical(userProfile, ec);
-        if (ec)
+        if (ec || canonicalProfile.empty())
             return fail(error, "The current user's profile path could not be resolved.");
 
         if (isSameOrChildPath(canonical, canonicalProfile))
