@@ -234,3 +234,11 @@ This tracker separates implementation, automated verification, and owner-side ma
 - Split the Windows Installer Build into parallel engine-payload and updater-payload jobs. A final assembly job downloads both artifacts, validates their required files/licenses, builds the Inno Setup package, and retains the silent install/uninstall and external-user-data preservation tests.
 - Moved updater packaging and CLI smoke checks into `scripts/ci/package-updater.ps1`. The CLI smoke checks now capture process exit codes directly, and the rejected profile-root check uses an existing directory so it exercises the intended USERPROFILE installation policy.
 - **Verification status:** these workflow changes are implementation-only until the new Actions runs complete. No measured speedup is claimed yet; compare the first cached run with the following warm-cache run. All CTest, install/uninstall, artifact and license gates remain required.
+
+
+## 2026-12-20 — Central dependency lockfile
+- Added `engine/dependencies.lock.json` as the single source of truth for Qt 6.8.3, SDL3 3.4.18, nlohmann/json 3.12.0, and the pinned bgfx.cmake commit.
+- Runtime FetchContent declarations now read their URLs, versions and SHA-256 hashes from the lockfile through the top-level CMake configuration.
+- Editor and installer workflows read the Qt version from the lockfile; dependency cache keys include the lockfile so changes invalidate the relevant cached dependency state.
+- Editor/runtime workflows now trigger when the lockfile changes.
+- Validation is pending on the resulting GitHub Actions runs; this entry records implementation, not a claim that those runs have passed.
