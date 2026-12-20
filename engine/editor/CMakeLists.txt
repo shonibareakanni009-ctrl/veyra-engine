@@ -40,4 +40,24 @@ if(BUILD_TESTING)
   target_compile_options(VeyraEditorTests PRIVATE -Wall -Wextra -Wpedantic)
  endif()
  add_test(NAME VeyraSceneDocumentTests COMMAND VeyraEditorTests)
+
+ qt_add_executable(VeyraSceneViewportTests
+  tests/scene_viewport_tests.cpp
+  src/scene_viewport.cpp
+  src/scene_viewport.h
+  src/scene_document.cpp
+  src/scene_document.h
+ )
+ target_link_libraries(VeyraSceneViewportTests PRIVATE Qt6::Test Qt6::Widgets)
+ target_include_directories(VeyraSceneViewportTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+ target_compile_features(VeyraSceneViewportTests PRIVATE cxx_std_20)
+ if(MSVC)
+  target_compile_options(VeyraSceneViewportTests PRIVATE /W4 /permissive-)
+ else()
+  target_compile_options(VeyraSceneViewportTests PRIVATE -Wall -Wextra -Wpedantic)
+ endif()
+ add_test(NAME VeyraSceneViewportInteractionTests COMMAND VeyraSceneViewportTests)
+ set_tests_properties(VeyraSceneViewportInteractionTests PROPERTIES
+  ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+ )
 endif()

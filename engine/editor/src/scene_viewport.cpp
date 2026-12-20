@@ -229,13 +229,17 @@ void SceneViewport::mousePressEvent(QMouseEvent* event)
     {
         if (SceneObject* object = m_document->find(m_selectedId))
         {
+            m_resizeTransform = objectTransform(*object);
             bool invertible = false;
-            const QTransform inverse = objectTransform(*object).inverted(&invertible);
+            const QTransform inverse = m_resizeTransform.inverted(&invertible);
             if (invertible)
             {
                 m_activeHandle = handle;
+                m_dragging = false;
                 m_resizing = true;
                 m_resizeStartLocal = inverse.map(screen);
+                m_resizeStartX = object->x;
+                m_resizeStartY = object->y;
                 m_resizeStartWidth = object->width;
                 m_resizeStartHeight = object->height;
                 event->accept();
@@ -284,8 +288,11 @@ void SceneViewport::mouseMoveEvent(QMouseEvent* event)
 
                 object->width = newWidth;
                 object->height = newHeight;
-                object->x += screenShift.x();
-                object->y -= screenShift.y();
+                // The displacement is relative to the captured transform.
+                // Assign from the original position so each mouse event is
+                // independent of how many intermediate events arrived.
+                object->x = m_resizeStartX + screenShift.x();
+                object->y = m_resizeStartY - screenShift.y();
                 m_document->markModified();
                 update();
                 if (m_objectChanged) m_objectChanged();

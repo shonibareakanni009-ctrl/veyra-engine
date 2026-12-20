@@ -96,12 +96,25 @@ Tests should compute pointer coordinates in screen space from the viewport's act
 | Gate | Status |
 |---|---|
 | Main-branch root causes confirmed | Complete — source inspection |
-| Plan committed to main before implementation | Pending commit |
-| Start transform and starting position snapshot implemented | Not started |
-| Viewport regression test target added | Not started |
-| Eight-handle / multi-event / rotated / non-uniform tests pass | Not verified |
-| Windows Editor Build passes | Not verified |
+| Plan committed to main before implementation | Complete — commit 47cf6cd |
+| Start transform and starting position snapshot implemented | Complete — mainline source updated |
+| Viewport regression test target added | Complete — Qt Widgets / CTest target added |
+| Eight-handle / multi-event / rotated / non-uniform tests pass | Pending Windows CI |
+| Windows Editor Build passes | Pending Actions |
 | Owner visual acceptance | Not verified |
 | Issue #4 closed | Open |
 
 **Next step:** Akanni implements Sections 2A–2C directly on `main`. No production code has been changed by this planning checkpoint.
+
+
+## 6. Implementation checkpoint — 2026-12-20
+
+The Issue #4 implementation is now committed directly to `main`:
+
+- `mousePressEvent` captures `m_resizeTransform` and the initial object X/Y position at the beginning of a resize gesture.
+- `mouseMoveEvent` uses that same transform to convert each pointer position into the original local coordinate space.
+- New X/Y values are assigned from the initial gesture position plus the total center displacement. Intermediate pointer events no longer accumulate the same displacement.
+- Added `VeyraSceneViewportTests`, an offscreen Qt Widgets test executable registered with CTest.
+- The automated matrix contains 32 shape/handle combinations (4 object shapes × 8 handles), plus repeated-event consistency and minimum-size-anchor tests.
+- CI and packaged-editor owner acceptance are pending; no passing result is claimed until recorded.
+

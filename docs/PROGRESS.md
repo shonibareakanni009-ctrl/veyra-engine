@@ -1,7 +1,7 @@
 # Veyra Engine — Progress Tracker
 
-**Last updated:** 2026-12-02  
-**Updated by:** Aether (manager)
+**Last updated:** 2026-12-20  
+**Updated by:** Veyra development
 
 This tracker separates implementation, automated verification, and owner-side manual acceptance. A green build is not treated as a visual or end-to-end GUI test.
 
@@ -155,3 +155,14 @@ This tracker separates implementation, automated verification, and owner-side ma
 - #6 [Add a toggleable Recent Uploads panel and safe sprite asset deletion](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/6)
 - #7 [Add per-object color editing and persist colors in scene files](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/7)
 - #8 [Implement native runtime texture rendering for imported sprite objects](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/8)
+
+
+## 2026-12-20 — Issue #4 viewport resize correction
+
+- Implemented directly on `main` after committing `docs/ISSUE_4_VIEWPORT_RESIZE_CORRECTION_PLAN.md`.
+- Resize gestures now capture the complete starting object transform and starting X/Y position.
+- Pointer movement is converted using the captured transform for the entire gesture.
+- Position is assigned from the original gesture position plus the total transformed center shift, avoiding cumulative drift when multiple mouse-move events arrive.
+- Added a Qt Widgets interaction test target covering all eight handles on rectangles, circles, triangles and sprites, rotated/non-uniformly-scaled objects, opposite-edge anchoring, repeated pointer events, callback notification and minimum-size clamping.
+- Windows Editor Build and automated test results: pending the Actions run triggered by this commit.
+- Owner visual acceptance: still required in the packaged Windows editor; not claimed.

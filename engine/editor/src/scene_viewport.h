@@ -47,6 +47,8 @@ private:
     QPointF m_dragOffset;
     QPointF m_resizeStartLocal;
     QTransform m_resizeTransform;
+    double m_resizeStartX = 0.0;
+    double m_resizeStartY = 0.0;
     double m_resizeStartWidth = 100.0;
     double m_resizeStartHeight = 100.0;
     int m_activeHandle = -1;
