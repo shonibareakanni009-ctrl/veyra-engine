@@ -178,3 +178,13 @@ This tracker separates implementation, automated verification, and owner-side ma
 - Windows Editor Build #87: [run 50646558037](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50646558037) — **success** at tested commit `5f2036dc5365d3200e8247f6100ab444a0eb9793`. Editor and test executables compiled; viewport direct test and CTest passed; editor package uploaded.
 - Windows Runtime Build #69: [run 50646731765](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50646731765) — in progress when this entry was written at `cbfe14ebbe1b0e1c20d5afd583cd7097fa660756`. The prior runtime attempt was cancelled by a later source commit before compilation finished and is not evidence of success.
 - **Still required:** inspect the completed runtime logs/artifact; run manual acceptance for Issues #4–#8 using the Aether handoff; add automated main-window tests for dock toggles and Recent Uploads/deletion before considering #5/#6 fully verified. No owner visual acceptance is claimed.
+
+
+## 2026-12-20 — Issues #4–#8 handed over for owner testing
+
+- All five GitHub issues remain open and are now explicitly marked in the Aether handoff as **WAITING FOR OWNER TESTING**. No issue is described as closed or fully accepted.
+- Issue #4 automated evidence: Windows Editor Build #87 passed the direct viewport interaction test, CTest and packaging at its exact tested SHA. Owner visual testing is still outstanding.
+- Issues #5 and #6: editor code compiles in the same successful Windows Editor Build. Dock behavior, persistent layout and safe asset deletion still require hands-on checks; dedicated main-window tests are not yet present.
+- Issue #7: editor colour persistence tests passed in Editor Build #87. Runtime colour parity still needs runtime workflow and visual confirmation.
+- Issue #8: Windows Runtime Build #69 built the runtime executable and shader compiler but failed linking the sprite-asset test because bimg core symbols were missing from the final link. Added `bimg` to `VeyraRuntimeCore` dependencies in the following commit; the corrected runtime workflow must pass before sprite rendering is offered for owner testing.
+- Aether need not block the next engineering task on these manual checks. Continue with the active Phase 2 updater priority while keeping all five issues on the owner-test waiting list.
