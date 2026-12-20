@@ -2,24 +2,26 @@
 
 **Audience:** Aether (project manager / test coordinator)  
 **Engineering target:** `main` only  
-**Baseline inspected:** `e94a67331902dc18dbe42b9a62d9410b9459be18` (2026-12-20)  
+**Implementation status:** code changes are on `main`; Issues #4–#8 are all **WAITING FOR OWNER TESTING**. Automated CI results are recorded separately and do not close the issues.  
 **Purpose:** Record implementation scope, required regression tests, manual test instructions, evidence links, and release/acceptance gates for GitHub Issues #4–#8.
 
-> This document is a test handoff, not a claim that the issues are complete. Record each result only after the relevant build, automated test, artifact, or manual test actually ran. Code compiling is not the same as feature acceptance.
+> **Current handoff state: WAITING FOR OWNER TESTING.** Akanni can run the manual acceptance procedures when available. Aether is not needed to perform those checks now. Automated build results below are historical results tied to their exact commits; they do not mean the current latest main revision is fully verified.
 
 ## Status at handoff creation
 
-| Issue | Feature | Mainline status at baseline | Required evidence before closure |
+| Issue | Feature | Current handoff status | Automated evidence already available | Remaining owner test |
 |---|---|---|---|
-| [#4](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/4) | Viewport resize correctness | Resize transform snapshot and start-position-based movement are implemented; Windows Editor Build #87 and viewport interaction tests pass at 5f2036d; owner visual acceptance remains | Windows Editor Build, all interaction tests, manual transform/anchor tests |
-| [#5](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/5) | Inspector/dock layout and View > Panels | Implemented on main; CI and automated UI tests pending | Windows Editor Build plus dock/menu/layout tests and manual dock rearrangement/restart test |
-| [#6](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/6) | Recent Uploads and safe asset deletion | Implemented on main; focused editor UI/path tests and CI pending | Windows Editor Build plus asset-list, path-safety, reference-count, confirmation/cancel, reopen tests |
-| [#7](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/7) | Per-object colors | Implemented through editor/runtime scene data and primitive rendering; CI pending | Editor and runtime scene/geometry tests plus manual viewport/runtime color parity |
-| [#8](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/8) | Runtime sprite textures | Decoder, safe asset loading, sprite geometry batches, shader build and GPU texture submission implemented; compile/test/visual verification pending | Runtime CMake build, sprite image tests, packaged shader checks and manual visual/resource acceptance |
+| [#4](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/4) | Viewport resize correctness | **WAITING FOR OWNER TESTING** | Windows Editor Build #87 and viewport interaction tests passed at `5f2036d` | Test resize on packaged editor: all shapes/handles, rotated/scaled objects, opposite-edge anchoring and Inspector values |
+| [#5](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/5) | Inspector/dock layout and View > Panels | **WAITING FOR OWNER TESTING** | Editor compiled in Windows Editor Build #87; no dedicated main-window behavior test yet | Move Inspector between sides; toggle and restore all five panels; restart and reset layout |
+| [#6](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/6) | Recent Uploads and safe asset deletion | **WAITING FOR OWNER TESTING** | Editor compiled in Windows Editor Build #87; file safety is not GUI-accepted | Import images, reopen scene, delete unused/shared assets, exercise keep/delete/cancel paths |
+| [#7](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/7) | Per-object colors | **WAITING FOR OWNER TESTING** | Editor scene colour/persistence tests passed in Windows Editor Build #87; runtime CI not yet passed | Set separate primitive colours, save/reopen, and compare editor/runtime colours |
+| [#8](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/8) | Runtime sprite textures | **WAITING FOR OWNER TESTING** | Runtime Build #69 compiled the runtime executable and shader tool but failed linking the sprite-asset test because bimg core was missing; link fix is now on `main` | After a green runtime build, verify PNG/JPG sprites, transform/layer order, missing-file warnings and clean shutdown |
 
-## CI diagnosis already observed
+## CI evidence and current build caveat
 
-The Windows Editor Build workflow run [#73 / 50644126680](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50644126680) compiled the editor and test executables successfully, then the direct viewport-test process exited with code 33. The diagnostic step attempted to read an output file that had not been created, masking the original process output. Do not mark Issue #4's tests as passed based on compilation. The editor workflow's direct-test diagnostics have been changed to capture stdout and stderr independently; the next run must be inspected to identify the underlying exit reason.
+- Windows Editor Build #87 at `5f2036dc5365d3200e8247f6100ab444a0eb9793` passed compilation, direct viewport interaction tests, CTest and editor packaging. This verifies that exact editor revision only.
+- Windows Runtime Build #69 at `cbfe14ebbe1b0e1c20d5afd583cd7097fa660756` failed during test executable linking. The runtime executable and shader compiler were built, but the sprite asset test had unresolved bimg-core symbols. The missing `bimg` target was added to `VeyraRuntimeCore` link dependencies after that run. Re-run the runtime workflow before treating #7 runtime parity or #8 sprite rendering as automated-test verified.
+- All five issues remain open and are waiting for owner testing. Do not close them based on these automated results.
 
 ## Test procedure — Issue #4: viewport resize
 
@@ -157,8 +159,8 @@ For every run, record the exact commit SHA and link. Never copy a result from a 
 | 2026-12-20 | #4 | `5f2036dc5365d3200e8247f6100ab444a0eb9793` | Windows Editor Build #87 | Passed — direct viewport test and CTest passed; editor package uploaded | [Run #87](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50646558037) | 32 handle/shape data cases plus event-count invariance and minimum-size anchor test. Manual owner visual test remains open |
 | 2026-12-20 | #5–#6 | `5f2036dc5365d3200e8247f6100ab444a0eb9793` | Windows Editor Build #87 | Editor compiled and artifact uploaded | [Run #87](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50646558037) | Dock toggle, persistence, Recent Uploads and safe-delete behavior still require manual UI checks; there are not yet dedicated automated main-window tests |
 | 2026-12-20 | #7 | `5f2036dc5365d3200e8247f6100ab444a0eb9793` | Windows Editor Build #87 | Editor scene tests and CTest passed | [Run #87](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50646558037) | Runtime color tests are part of the runtime job and remain pending |
-| 2026-12-20 | #8 | `cbfe14ebbe1b0e1c20d5afd583cd7097fa660756` | Windows Runtime Build #69 | In progress at handoff update | [Run #69](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50646731765) | Runtime compile, decoder/geometry tests, shader generation and package validation not yet reported |
-| — | #4–#8 | — | Owner GUI acceptance | Not yet recorded | — | Aether must obtain owner confirmation after running the manual procedures above |
+| 2026-12-20 | #8 | `cbfe14ebbe1b0e1c20d5afd583cd7097fa660756` | Windows Runtime Build #69 | Failed at sprite asset test linking; missing bimg core dependency | [Run #69](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50646731765) | Added bimg to VeyraRuntimeCore dependencies in the following main commit; awaiting rerun |
+| — | #4–#8 | — | Owner GUI acceptance | **WAITING FOR AKANNI TO TEST** | — | All five issues remain open; record pass/fail and screenshots/logs after owner testing |
 
 ## Closure checklist
 
