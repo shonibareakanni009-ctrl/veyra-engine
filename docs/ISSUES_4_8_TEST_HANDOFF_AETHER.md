@@ -11,7 +11,7 @@
 
 | Issue | Feature | Mainline status at baseline | Required evidence before closure |
 |---|---|---|---|
-| [#4](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/4) | Viewport resize correctness | Resize transform snapshot and start-position-based movement are implemented; automated test execution is still failing/undetermined | Windows Editor Build, all interaction tests, manual transform/anchor tests |
+| [#4](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/4) | Viewport resize correctness | Resize transform snapshot and start-position-based movement are implemented; Windows Editor Build #87 and viewport interaction tests pass at 5f2036d; owner visual acceptance remains | Windows Editor Build, all interaction tests, manual transform/anchor tests |
 | [#5](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/5) | Inspector/dock layout and View > Panels | Implemented on main; CI and automated UI tests pending | Windows Editor Build plus dock/menu/layout tests and manual dock rearrangement/restart test |
 | [#6](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/6) | Recent Uploads and safe asset deletion | Implemented on main; focused editor UI/path tests and CI pending | Windows Editor Build plus asset-list, path-safety, reference-count, confirmation/cancel, reopen tests |
 | [#7](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/7) | Per-object colors | Implemented through editor/runtime scene data and primitive rendering; CI pending | Editor and runtime scene/geometry tests plus manual viewport/runtime color parity |
@@ -145,8 +145,8 @@ For every run, record the exact commit SHA and link. Never copy a result from a 
 
 | Date (UTC) | Issue | Commit SHA | Workflow / test | Result | Evidence URL | Notes / follow-up |
 |---|---|---|---|---|---|---|
-| 2026-12-20 | #4 | `e94a67331902dc18dbe42b9a62d9410b9459be18` | Windows Editor Build #73 | Failed at direct test execution (exit 33); editor/test compilation passed | [Run #73](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50644126680) | Original stdout/stderr capture was incomplete; re-run after diagnostics correction |
-| — | #4–#8 | — | Owner GUI acceptance | Not yet recorded | — | Aether must obtain owner confirmation after running the manual procedures above |
+| 2026-12-20 | #4 | `5f2036dc5365d3200e8247f6100ab444a0eb9793` | Windows Editor Build #87 | Passed — direct viewport test and CTest passed; editor package uploaded | [Run #87](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50646558037) | 32 handle/shape data cases plus event-count invariance and minimum-size anchor test. Manual owner visual test remains open |
+| 2026-12-20 | #5–#6 | `5f2036dc5365d3200e8247f6100ab444a0eb9793` | Windows Editor Build #87 | Editor compiled and artifact uploaded | [Run #87](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50646558037) | Dock toggle, persistence, Recent Uploads and safe-delete behavior still require manual UI checks; there are not yet dedicated automated main-window tests |\n| 2026-12-20 | #7 | `5f2036dc5365d3200e8247f6100ab444a0eb9793` | Windows Editor Build #87 | Editor scene tests and CTest passed | [Run #87](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50646558037) | Runtime color tests are part of the runtime job and remain pending |\n| 2026-12-20 | #8 | `cbfe14ebbe1b0e1c20d5afd583cd7097fa660756` | Windows Runtime Build #69 | In progress at handoff update | [Run #69](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50646731765) | Runtime compile, decoder/geometry tests, shader generation and package validation not yet reported |\n| — | #4–#8 | — | Owner GUI acceptance | Not yet recorded | — | Aether must obtain owner confirmation after running the manual procedures above |
 
 ## Closure checklist
 
