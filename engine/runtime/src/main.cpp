@@ -35,6 +35,14 @@ int runRuntime(const std::filesystem::path& scenePath)
 
     const Veyra::Runtime::SceneGeometry geometry =
         Veyra::Runtime::buildSceneGeometry(scene);
+    const std::filesystem::path absoluteScenePath = std::filesystem::absolute(scenePath);
+    const std::filesystem::path sceneDirectory = absoluteScenePath.parent_path();
+    const char* executableDirectoryText = SDL_GetBasePath();
+    const std::filesystem::path executableDirectory =
+        executableDirectoryText != nullptr
+            ? std::filesystem::path(executableDirectoryText)
+            : std::filesystem::current_path();
+    const std::filesystem::path shaderDirectory = executableDirectory / "shaders";
     const auto spriteCount = static_cast<std::size_t>(std::count_if(
         scene.objects().begin(), scene.objects().end(),
         [](const Veyra::Runtime::SceneObject& object)
@@ -60,7 +68,7 @@ int runRuntime(const std::filesystem::path& scenePath)
     }
 
     Veyra::Runtime::RuntimeRenderer renderer;
-    if (!renderer.initialize(window, geometry, &error))
+    if (!renderer.initialize(window, geometry, sceneDirectory, shaderDirectory, &error))
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Renderer initialization failed: %s", error.c_str());
         SDL_DestroyWindow(window);
@@ -70,9 +78,14 @@ int runRuntime(const std::filesystem::path& scenePath)
 
     SDL_Log("Loaded scene: %s", scenePath.string().c_str());
     SDL_Log("Validated scene objects: %zu", scene.objects().size());
-    SDL_Log("Rendered primitive vertices: %zu", geometry.vertices.size());
+    std::size_t drawVertexCount = 0U;
+    for (const auto& batch : geometry.batches)
+        drawVertexCount += batch.vertices.size();
+    SDL_Log("Ordered visible draw batches: %zu", geometry.batches.size());
+    SDL_Log("Submitted draw vertices: %zu", drawVertexCount);
+    SDL_Log("Visible sprite objects: %zu", spriteCount);
     if (spriteCount > 0U)
-        SDL_Log("Sprite textures are not supported yet; skipped visible sprites: %zu", spriteCount);
+        SDL_Log("Static sprite images are decoded from the scene Assets folder and uploaded to the renderer.");
     SDL_Log("Runtime renderer initialized. Press Escape or close the window to exit.");
 
     bool running = true;
