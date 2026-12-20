@@ -26,6 +26,7 @@ struct SceneObject
     std::string name;
     std::string shape = "rectangle";
     std::string assetPath;
+    std::string fillColor = "#5D6F89";
     double x = 0.0;
     double y = 0.0;
     double width = 100.0;
