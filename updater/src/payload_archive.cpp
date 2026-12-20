@@ -341,7 +341,7 @@ bool inspectArchive(const std::filesystem::path& packagePath,
             archive_entry_is_encrypted(entry) != 0)
             return fail(error, "ZIP links and encrypted entries are not supported.");
 
-        const mode_t type = archive_entry_filetype(entry);
+        const auto type = archive_entry_filetype(entry);
         if (type == AE_IFDIR)
         {
             if (!path.empty() && path.back() == '/') path.pop_back();
@@ -418,7 +418,7 @@ bool extractArchive(const std::filesystem::path& packagePath,
         if (rawPath == nullptr)
             return fail(error, "ZIP entry path disappeared between inspection and extraction.");
         std::string path(rawPath);
-        const mode_t type = archive_entry_filetype(entry);
+        const auto type = archive_entry_filetype(entry);
         if (type == AE_IFDIR && !path.empty() && path.back() == '/')
             path.pop_back();
         if (path != item.path || (type == AE_IFDIR) != item.directory)
