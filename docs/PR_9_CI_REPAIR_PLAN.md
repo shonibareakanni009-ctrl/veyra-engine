@@ -1,0 +1,122 @@
+# PR #9 — Windows CI Repair Plan
+
+**Status:** Planning checkpoint only. Written before any production-code repair.
+**Date:** 2026-12-20
+**Target branch:** `fix/editor-assets-colors-runtime-sprites`
+**PR:** [#9 — Fix editor transforms, panels, assets, colors and runtime sprites](https://github.com/shonibareakanni009-ctrl/veyra-engine/pull/9)
+**Audited head:** `510b09a5127e6dbf5878f1afbb3afb4758143196`
+
+This plan addresses the observed Windows CI blockers for PR #9. It does not authorize changing production code before the plan is committed. It does not cover the PC Explore Button or the offline updater apply engine.
+
+## 1. Evidence and current status
+
+The following GitHub Actions runs were inspected from the audited PR head:
+
+| Workflow | Run | Job | Result | Observed failure |
+|---|---:|---:|---|---|
+| Windows Editor Build | [#68](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46948350105) | [143702660070](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46948350105) | Failed | MSVC cannot find the `QColor` header while compiling `VeyraEditorTests`. |
+| Windows Runtime Build | [#43](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46948351045) | [143702665739](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46948351045) | Failed | The call to `bimg::imageParse` in `runtime_renderer.cpp` uses an unsupported five-argument overload. |
+| Windows Installer Build | [#71](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46948350123) | [143702663081](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/46948350123) | Failed | The combined build encounters both the Qt `QColor` include failure and the bimg API failure. |
+
+The editor and installer jobs successfully configured CMake. Their compile steps failed; later test, deployment, packaging and installer smoke-test steps were skipped. The runtime job also failed during compilation, before runtime tests and package staging.
+
+These are the two observed root causes, not proof that later packaging or visual acceptance will pass once compilation succeeds. The PR description should be refreshed after the next CI run because its current validation paragraph predates these recorded workflow runs.
+
+## 2. Repair A — Qt GUI dependency for editor document tests
+
+**File:** `engine/editor/CMakeLists.txt`
+
+### Cause
+
+`VeyraEditorTests` compiles `src/scene_document.cpp` directly. That source uses `QColor`, but the test target currently links only `Qt6::Test`. The editor executable links Widgets and Svg, so the application target has Qt GUI include paths; the separately compiled document-test target does not inherit them.
+
+### Required change
+
+1. Add `Gui` to the Qt 6 components requested by `find_package`.
+2. Link `VeyraEditorTests` explicitly to `Qt6::Gui` as well as `Qt6::Test`.
+3. Keep the dependency target-based. Do not add a hard-coded Qt include directory or copy Qt headers into the project.
+4. Do not alter the viewport test target unless a new compiler diagnostic demonstrates another missing dependency; it already links `Qt6::Widgets`.
+
+### Verification
+
+- Configure and compile the Windows editor workflow.
+- Confirm both `VeyraEditor` and `VeyraEditorTests` compile under MSVC x64.
+- Run the complete editor CTest suite, including document serialization/color tests and viewport interaction tests.
+- Confirm the viewport test still runs with `QT_QPA_PLATFORM=offscreen`.
+
+## 3. Repair B — migrate sprite decoding to the pinned bimg API
+
+**File:** `engine/runtime/src/runtime_renderer.cpp`
+**Relevant function:** `decodeImage(...)`, currently around line 110.
+
+**Dependency configuration:** `engine/runtime/CMakeLists.txt` pins bgfx.cmake at `eb88f6be55ae223966698c802542c24b0d93fd25` and builds against the bimg source provided by that pin.
+
+### Cause
+
+The current call passes an allocator, encoded bytes, byte count, a requested texture format and an error object to `bimg::imageParse`. The pinned bimg API does not expose that overload. The compiler reports:
+
+- `C2661: 'bimg::imageParse': no overloaded function takes 5 arguments`
+- `C2440: cannot convert from 'bool' to 'bimg::ImageContainer *'`
+
+The current code also treats the parser result as an allocated `ImageContainer*`, reads `m_data` as already-converted RGBA8 pixels, and frees the object with `imageFree`. That ownership and output assumption must be revisited together with the API migration.
+
+### Required change
+
+1. Read the public declarations from the exact bimg header fetched by the pinned bgfx.cmake revision in CI. Do not code against the moving upstream `master` branch or upgrade the dependency pin to make the compiler error disappear.
+2. Replace the obsolete five-argument call with the pinned API's supported `ImageContainer` parsing interface. The current public interface is the bool-returning form that fills an `ImageContainer` from the encoded byte span and a `bx::Error`.
+3. Obtain the first 2D image/mip data through the matching bimg raw-image API. Do not assume that parsing alone returns a newly allocated RGBA8 pixel buffer.
+4. Convert the validated source format into the RGBA8 byte layout expected by the existing `bgfx::createTexture2D(..., bgfx::TextureFormat::RGBA8, ...)` call. Confirm channel ordering and row pitch rather than relying on a raw memcpy from a source format that may differ.
+5. Keep the existing resource limits and hardening: the 64 MiB encoded-file limit, maximum image dimensions, pixel-count limit, single-layer/2D requirement, checked byte-count arithmetic, and warning-only handling for invalid/missing sprites.
+6. Match allocation and cleanup to the actual API. Do not call `imageFree` on a stack-owned parse descriptor; free only buffers or bimg allocations that the pinned API says the caller owns. Ensure every early-return path releases temporary resources.
+7. Keep the current decoder feature configuration for BMP, GIF, JPEG, PNG and WebP. Do not disable formats or remove decoder definitions to get the build green.
+
+### Regression coverage
+
+Add focused coverage for the image-decoding path. Prefer a small test seam or helper that can be exercised without creating a bgfx window. At minimum cover:
+
+- A valid small PNG with known dimensions and pixel/channel values.
+- Valid JPEG, BMP, GIF and WebP fixtures for the formats enabled by the current CMake configuration.
+- Invalid/truncated bytes and unsupported content.
+- Empty and over-limit files.
+- Zero dimensions, excessive dimensions/pixel counts, and unsupported multi-layer or non-2D image data where the parser can produce such metadata.
+- Correct RGBA8 output size and channel order.
+
+Keep these tests in the runtime test suite; do not claim sprite rendering is visually accepted solely because parsing tests pass.
+
+## 4. Repair C — re-run the complete Windows validation chain
+
+No workflow changes are required to fix the two compiler errors. The current three Windows workflows already include the feature branch in their push filters and include the relevant source paths in pull-request filters.
+
+After Repairs A and B are committed:
+
+1. Run **Windows Editor Build**. Require compile and all editor CTest tests to pass.
+2. Run **Windows Runtime Build**. Require runtime and test targets to compile, all runtime CTest tests to pass, and the runtime package artifact to upload.
+3. Run **Windows Installer Build**. Require the combined editor/runtime build, all engine tests, updater tests, staging, Inno Setup compilation, install/CLI smoke test, uninstall, and external user-data preservation check to pass.
+4. Inspect the logs for warnings that affect image decoding, shader creation, texture upload, packaging or dependency deployment. A green top-level job is necessary but does not replace the manual visual checks in `docs/PHASE_2_OWNER_ACCEPTANCE.md`.
+5. Update the PR description and `docs/PROGRESS.md` only with the exact outcomes that actually occurred. Record run URLs and distinguish compile success, automated test success, artifact packaging, and owner manual acceptance.
+
+## 5. Scope boundaries and merge gate
+
+- PR #9 remains a draft until the fixes, all three Windows workflows, source review and owner acceptance are complete.
+- Do not merge this PR merely because it compiles. The renderer, sprite textures, editor resize behavior, dock/panel state, color persistence, Recent Uploads and safe deletion still require the manual acceptance recorded in `docs/PHASE_2_OWNER_ACCEPTANCE.md`.
+- Static imported image rendering is the current sprite scope. Animated GIF playback and sprite-sheet animation are not included.
+- The offline updater apply engine remains governed by `docs/OFFLINE_UPDATER_APPLY_IMPLEMENTATION_PLAN.md`; this repair does not implement extraction, transactional apply or rollback.
+- The PC Explore Button is deliberately excluded. Its intended behavior must be recovered from Akanni's original description before assigning it a phase or changing code.
+- Keep `main` unchanged while PR #9 is being repaired.
+
+## 6. Completion record
+
+| Gate | Status |
+|---|---|
+| Plan committed before implementation | Pending commit |
+| Qt GUI dependency fixed | Not started |
+| Pinned bimg API migration completed | Not started |
+| Focused image-decoder tests added | Not started |
+| Windows Editor Build and tests pass | Not verified |
+| Windows Runtime Build and tests pass | Not verified |
+| Windows Installer Build and packaging smoke test pass | Not verified |
+| PR source review completed | Not verified |
+| Owner GUI acceptance recorded | Not verified |
+| PR #9 accepted/merged | Not accepted |
+
+**Next permitted implementation step:** apply Repairs A and B on the PR #9 feature branch, then run the full validation chain above. Do not start unrelated updater or Explore Button work inside this repair.
