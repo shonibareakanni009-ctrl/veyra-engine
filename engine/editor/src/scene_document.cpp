@@ -10,7 +10,6 @@
 #include "scene_document.h"
 
 #include <QFile>
-#include <QColor>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -26,6 +25,21 @@ namespace
 {
 constexpr int SceneFormatVersion = 1;
 bool finiteNumber(double value) { return std::isfinite(value); }
+
+bool isValidFillColor(const QString& value)
+{
+    if (value.size() != 7 || value.at(0) != QLatin1Char('#'))
+        return false;
+    for (qsizetype i = 1; i < value.size(); ++i)
+    {
+        const QChar character = value.at(i);
+        const bool digit = character >= QLatin1Char('0') && character <= QLatin1Char('9');
+        const bool upperHex = character >= QLatin1Char('A') && character <= QLatin1Char('F');
+        const bool lowerHex = character >= QLatin1Char('a') && character <= QLatin1Char('f');
+        if (!digit && !upperHex && !lowerHex) return false;
+    }
+    return true;
+}
 }
 
 SceneDocument::SceneDocument()
@@ -184,9 +198,7 @@ bool SceneDocument::fromJson(const QJsonObject& root, QString* error)
             object.assetPath.contains(QLatin1Char(':')) ||
             object.assetPath.split(QLatin1Char('/')).contains(QStringLiteral("..")) ||
             QDir::isAbsolutePath(object.assetPath);
-        const QColor parsedFillColor(object.fillColor);
-        const bool invalidFillColor = object.fillColor.size() != 7 ||
-            !object.fillColor.startsWith(QLatin1Char('#')) || !parsedFillColor.isValid();
+        const bool invalidFillColor = !isValidFillColor(object.fillColor);
         const bool invalidAssetPath = !object.assetPath.isEmpty() &&
             (unsafeAssetPath || normalizedAssetPath == QStringLiteral("."));
         const bool supportedShape = object.shape == QStringLiteral("rectangle") ||
