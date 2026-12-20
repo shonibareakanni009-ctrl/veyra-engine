@@ -36,24 +36,31 @@ QPointF handleLocalPosition(const Veyra::SceneObject& object, int handle)
                    HandleY[static_cast<std::size_t>(handle)] * object.height / 2.0);
 }
 
+QPointF globalPosition(QWidget& widget, const QPointF& localPosition)
+{
+    const QPoint integralPosition = localPosition.toPoint();
+    return QPointF(widget.mapToGlobal(integralPosition)) +
+           (localPosition - QPointF(integralPosition));
+}
+
 void sendMousePress(QWidget& widget, const QPointF& position)
 {
-    QMouseEvent event(QEvent::MouseButtonPress, position, Qt::LeftButton,
-                      Qt::LeftButton, Qt::NoModifier);
+    QMouseEvent event(QEvent::MouseButtonPress, position, globalPosition(widget, position),
+                      Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(&widget, &event);
 }
 
 void sendMouseMove(QWidget& widget, const QPointF& position)
 {
-    QMouseEvent event(QEvent::MouseMove, position, Qt::NoButton,
-                      Qt::LeftButton, Qt::NoModifier);
+    QMouseEvent event(QEvent::MouseMove, position, globalPosition(widget, position),
+                      Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(&widget, &event);
 }
 
 void sendMouseRelease(QWidget& widget, const QPointF& position)
 {
-    QMouseEvent event(QEvent::MouseButtonRelease, position, Qt::LeftButton,
-                      Qt::NoButton, Qt::NoModifier);
+    QMouseEvent event(QEvent::MouseButtonRelease, position, globalPosition(widget, position),
+                      Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
     QApplication::sendEvent(&widget, &event);
 }
 

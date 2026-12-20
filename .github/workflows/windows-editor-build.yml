@@ -45,10 +45,19 @@ jobs:
         shell: pwsh
         run: |
           cmake --build build/editor --config Release --parallel 2
-      - name: Run scene document tests
+      - name: Run scene document and viewport interaction tests
         shell: pwsh
         run: |
           ctest --test-dir build/editor -C Release --output-on-failure --verbose
+          $ctestExitCode = $LASTEXITCODE
+          if ($ctestExitCode -ne 0) {
+            $lastTestLog = Join-Path "$env:GITHUB_WORKSPACE\\build\\editor\\Testing\\Temporary" "LastTest.log"
+            if (Test-Path $lastTestLog -PathType Leaf) {
+              Write-Host "----- CTest LastTest.log -----"
+              Get-Content $lastTestLog -Raw | Write-Host
+            }
+            throw "CTest failed with exit code $ctestExitCode."
+          }
       - name: Deploy Qt and MSVC runtime
         shell: pwsh
         run: |

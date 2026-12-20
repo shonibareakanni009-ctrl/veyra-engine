@@ -56,8 +56,8 @@ if(BUILD_TESTING)
  else()
   target_compile_options(VeyraSceneViewportTests PRIVATE -Wall -Wextra -Wpedantic)
  endif()
- add_test(NAME VeyraSceneViewportInteractionTests COMMAND VeyraSceneViewportTests)
+ add_test(NAME VeyraSceneViewportInteractionTests COMMAND VeyraSceneViewportTests -v2)
  set_tests_properties(VeyraSceneViewportInteractionTests PROPERTIES
-  ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+  ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_DEBUG_PLUGINS=1"
  )
 endif()
