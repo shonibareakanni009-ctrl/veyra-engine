@@ -153,7 +153,10 @@ void SceneViewportTests::resizePreservesOppositeAnchor()
     QVERIFY2(std::abs(object.height - expectedHeight) < 0.0001,
              "The dragged handle did not produce the expected height.");
 
-    const QPointF anchorAfter = objectTransform(viewport, object).map(anchorLocal);
+    const QPointF anchorAfterLocal(
+        sx == 0 ? 0.0 : -sx * object.width / 2.0,
+        sy == 0 ? 0.0 : -sy * object.height / 2.0);
+    const QPointF anchorAfter = objectTransform(viewport, object).map(anchorAfterLocal);
     QVERIFY2(pointsNear(anchorAfter, anchorBefore),
              "The opposite edge/corner moved during resize.");
     QVERIFY(changeNotifications > 0);
@@ -233,8 +236,7 @@ void SceneViewportTests::minimumSizeClampPreservesOppositeAnchor()
     const QTransform startingTransform = objectTransform(viewport, object);
     const QPointF startLocal = handleLocalPosition(object, handle);
     const QPointF startScreen = startingTransform.map(startLocal);
-    const QPointF oppositeAnchor(object.width / 2.0, 0.0);
-    const QPointF anchorBefore = startingTransform.map(oppositeAnchor);
+    const QPointF anchorBefore = startingTransform.map(QPointF(object.width / 2.0, 0.0));
 
     sendMousePress(viewport, startScreen);
     const QPointF endScreen = startingTransform.map(startLocal + QPointF(150.0, 0.0));
@@ -243,7 +245,7 @@ void SceneViewportTests::minimumSizeClampPreservesOppositeAnchor()
 
     QVERIFY(std::abs(object.width - 10.0) < 0.0001);
     QVERIFY(std::abs(object.height - 80.0) < 0.0001);
-    const QPointF anchorAfter = objectTransform(viewport, object).map(oppositeAnchor);
+    const QPointF anchorAfter = objectTransform(viewport, object).map(QPointF(object.width / 2.0, 0.0));
     QVERIFY2(pointsNear(anchorAfter, anchorBefore),
              "Minimum-size clamping moved the opposite edge.");
 }
