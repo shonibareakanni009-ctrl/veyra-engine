@@ -48,9 +48,15 @@ void testPrimitiveCountsAndUnsupportedObjects()
     check(Veyra::Runtime::SceneDocument::loadFromString(SceneJson, scene, &error),
           "test scene loads");
     const auto geometry = Veyra::Runtime::buildSceneGeometry(scene, 12U);
-    check(geometry.vertices.size() == 20U, "rectangle, 12-segment circle, and triangle vertices generated");
-    check(geometry.indices.size() == 45U, "primitive triangle indices generated");
-    check(geometry.vertices.size() > 0U, "visible primitives produce geometry");
+    check(geometry.batches.size() == 4U, "visible objects become four ordered batches, including the sprite");
+    if (geometry.batches.size() == 4U)
+    {
+        check(geometry.batches[0].vertices.size() == 4U, "rectangle batch has four vertices");
+        check(geometry.batches[1].vertices.size() == 13U, "circle batch has center and twelve perimeter vertices");
+        check(geometry.batches[2].vertices.size() == 3U, "triangle batch has three vertices");
+        check(geometry.batches[3].assetPath == "Assets/sprite.png", "sprite batch keeps the project-relative image path");
+        check(geometry.batches[3].vertices.size() == 4U, "sprite quad has four vertices");
+    }
 }
 
 void testWorldCoordinatesAndRotation()
@@ -60,16 +66,17 @@ void testWorldCoordinatesAndRotation()
     check(Veyra::Runtime::SceneDocument::loadFromString(SceneJson, scene, &error),
           "transform scene loads");
     const auto geometry = Veyra::Runtime::buildSceneGeometry(scene, 12U);
-    if (geometry.vertices.size() >= 20U)
+    if (geometry.batches.size() >= 3U && geometry.batches[0].vertices.size() == 4U &&
+        geometry.batches[2].vertices.size() == 3U)
     {
         // Rectangle's first local bottom-left point (-4,-2), translated by (10,20).
-        check(near(geometry.vertices[0].x, 6.0F), "rectangle X uses centered local origin");
+        check(near(geometry.batches[0].vertices[0].x, 6.0F), "rectangle X uses centered local origin");
         check(near(geometry.vertices[0].y, 18.0F), "rectangle Y uses positive-up world coordinates");
         check(geometry.vertices[0].rgba == 0xFFFEA412U, "per-object hex color is packed as RGBA bytes");
 
         // Triangle begins after 4 rectangle vertices and 13 circle vertices.
         // Its top-center (0,4) rotated +90 degrees around (50,60) becomes (46,60).
-        check(near(geometry.vertices[17].x, 46.0F), "rotation is applied to local X");
+        check(near(geometry.batches[2].vertices[0].x, 46.0F), "rotation is applied to local X");
         check(near(geometry.vertices[17].y, 60.0F), "rotation is applied in editor world convention");
     }
 }
@@ -83,8 +90,8 @@ void testCircleSegmentClamp()
         scene, &error), "circle scene loads");
     const auto minimum = Veyra::Runtime::buildSceneGeometry(scene, 1U);
     const auto maximum = Veyra::Runtime::buildSceneGeometry(scene, 5000U);
-    check(minimum.vertices.size() == 4U, "circle segment count clamps to minimum three");
-    check(maximum.vertices.size() == 4097U, "circle segment count clamps to safe maximum");
+    check(minimum.batches.size() == 1U && minimum.batches[0].vertices.size() == 4U, "circle segment count clamps to minimum three");
+    check(maximum.batches.size() == 1U && maximum.batches[0].vertices.size() == 4097U, "circle segment count clamps to safe maximum");
 }
 
 } // namespace
