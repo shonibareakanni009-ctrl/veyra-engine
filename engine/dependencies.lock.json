@@ -1,7 +1,12 @@
 {
   "schema_version": 1,
   "dependencies": {
-    "qt": {"version": "6.8.3", "host": "windows", "target": "desktop", "architecture": "win64_msvc2022_64"},
+    "qt": {
+      "version": "6.8.3",
+      "host": "windows",
+      "target": "desktop",
+      "architecture": "win64_msvc2022_64"
+    },
     "sdl3": {
       "version": "3.4.18",
       "url": "https://github.com/libsdl-org/SDL/releases/download/release-3.4.18/SDL3-3.4.18.tar.gz",
@@ -17,6 +22,5 @@
       "commit": "eb88f6be55ae223966698c802542c24b0d93fd25",
       "recursive_submodules": true
     }
-  },
-  "build_tools": {"cmake_minimum": "3.28", "cxx_standard": 20, "sccache": "v0.16.0", "inno_setup": "7.1.0"}
+  }
 }
