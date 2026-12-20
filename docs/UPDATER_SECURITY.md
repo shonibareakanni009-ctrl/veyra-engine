@@ -1,6 +1,6 @@
 # Veyra Updater — Trust and Manifest Design
 
-**Status:** A Windows local verifier/stager prototype is implemented. Windows build, security tests, package staging, and artifact upload passed on runs [42659055214](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/42659055214), [42659501624](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/42659501624), and [42659872220](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/42659872220). Production update distribution/apply/rollback is not implemented.
+**Status:** A Windows local verifier and signed ZIP payload-staging prototype is implemented. Windows build, security tests, package staging, and artifact upload passed on runs [42659055214](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/42659055214), [42659501624](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/42659501624), and [42659872220](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/42659872220). Production update distribution/apply/rollback is not implemented.
 
 ## Trust model
 
@@ -78,4 +78,17 @@ This is a local verification and staging prototype, **not a live self-updater**.
 
 The canonical signed payload implementation currently relies on the constrained manifest's fixed field set, ASCII string values and integer-valued numeric fields with nlohmann/json's compact sorted-key serialization. Before using real release signatures, this serialization must be tested against RFC 8785/JCS test vectors or replaced with a fully conformant JCS implementation. It must not be advertised as general-purpose JCS support.
 
-Staging copies and re-hashes a verified local package into a new staging directory. It does not extract archive members, so archive traversal/symlink protections and transactional apply/rollback remain future work.
+Staging now has two explicit paths: `verify-local` copies and re-hashes the verified raw package, while `stage-bundle` validates and extracts the signed ZIP inventory into a new version-specific folder. The new archive reader enables ZIP format only and rejects traversal, links, encrypted/non-regular entries, duplicate Windows paths, unlisted/missing files and size/hash mismatches. It performs a full inspection pass before extraction, then re-hashes every extracted file. These changes still do not modify an active installation; transactional apply, journaling, crash recovery and rollback remain future work.
+
+
+## Signed ZIP staging checkpoint (2026-12-20)
+
+The new `stage-bundle` operation is a non-destructive Phase 1 step:
+- Checks package digest/size before archive inspection.
+- Enumerates and validates the complete archive against the signed manifest inventory before extraction.
+- Uses the pinned libarchive ZIP reader and supports the documented ZIP STORE bundle format.
+- Extracts only expected regular files into a new version-specific staging folder using create-new semantics.
+- Re-hashes all extracted files and re-checks the source bundle after extraction.
+- Removes only the current attempt's staging directory if an extraction or validation step fails.
+
+This does not yet authorize or implement writes to the installed application. The next implementation checkpoint must safely inspect the installation root and build a recoverable backup/apply/journal/rollback transaction.
