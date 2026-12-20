@@ -71,13 +71,13 @@ void testWorldCoordinatesAndRotation()
     {
         // Rectangle's first local bottom-left point (-4,-2), translated by (10,20).
         check(near(geometry.batches[0].vertices[0].x, 6.0F), "rectangle X uses centered local origin");
-        check(near(geometry.vertices[0].y, 18.0F), "rectangle Y uses positive-up world coordinates");
-        check(geometry.vertices[0].rgba == 0xFFFEA412U, "per-object hex color is packed as RGBA bytes");
+        check(near(geometry.batches[0].vertices[0].y, 18.0F), "rectangle Y uses positive-up world coordinates");
+        check(geometry.batches[0].vertices[0].rgba == 0xFFFEA412U, "per-object hex color is packed as RGBA bytes");
 
         // Triangle begins after 4 rectangle vertices and 13 circle vertices.
         // Its top-center (0,4) rotated +90 degrees around (50,60) becomes (46,60).
         check(near(geometry.batches[2].vertices[0].x, 46.0F), "rotation is applied to local X");
-        check(near(geometry.vertices[17].y, 60.0F), "rotation is applied in editor world convention");
+        check(near(geometry.batches[2].vertices[0].y, 60.0F), "rotation is applied in editor world convention");
     }
 }
 
