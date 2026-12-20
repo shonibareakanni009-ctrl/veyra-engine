@@ -55,6 +55,7 @@ jobs:
           Remove-Item $stdoutPath, $stderrPath -Force -ErrorAction SilentlyContinue
           $env:QT_QPA_PLATFORM = "offscreen"
           $env:QT_DEBUG_PLUGINS = "1"
+          $env:QT_QPA_PLATFORM_PLUGIN_PATH = Join-Path "$env:QT_ROOT_DIR" "plugins\platforms"
           $process = Start-Process -FilePath $viewportTestExe -ArgumentList @("-v2") -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
           Write-Host "Viewport test process exit code: $($process.ExitCode)"
           foreach ($logPath in @($stdoutPath, $stderrPath)) {
