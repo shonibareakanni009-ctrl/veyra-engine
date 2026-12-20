@@ -4,6 +4,7 @@
  */
 #include "manifest_verifier.h"
 #include "payload_archive.h"
+#include "installation_layout.h"
 
 #include <array>
 #include <iostream>
@@ -18,6 +19,7 @@ void printUsage()
         << "Usage:\n"
         << "  VeyraUpdater verify-local --manifest <manifest.json> --package <package>\n"
         << "  VeyraUpdater stage-bundle --manifest <manifest.json> --package <payload.zip>\n"
+        << "  VeyraUpdater inspect-install --install-root <Veyra installation>\n"
         << "      --staging-dir <directory> --key-id <trusted-id> --public-key-hex <64-hex>\n\n"
         << "The key must come from trusted local configuration, never from the manifest.\n"
         << "stage-bundle verifies and extracts only ZIP files listed in the signed inventory.\n"
@@ -41,10 +43,47 @@ int main(int argc, char* argv[])
         return 0;
     }
     if (argc < 2 || (std::string(argv[1]) != "verify-local" &&
-                     std::string(argv[1]) != "stage-bundle"))
+                     std::string(argv[1]) != "stage-bundle" &&
+                     std::string(argv[1]) != "inspect-install"))
     {
         printUsage();
         return 2;
+    }
+
+    const std::string command = argv[1];
+    if (command == "inspect-install")
+    {
+        std::string installRoot;
+        for (int i = 2; i < argc; ++i)
+        {
+            const std::string option = argv[i];
+            if (option == "--install-root")
+            {
+                if (!readOption(argc, argv, i, installRoot)) { printUsage(); return 2; }
+            }
+            else
+            {
+                std::cerr << "Unknown option: " << option << '\\n';
+                printUsage();
+                return 2;
+            }
+        }
+        if (installRoot.empty()) { printUsage(); return 2; }
+
+        Veyra::Updater::InstallationLayout layout;
+        std::string layoutError;
+        if (!Veyra::Updater::inspectInstallationRoot(installRoot, layout, &layoutError))
+        {
+            std::cerr << "Installation root rejected: " << layoutError << '\\n';
+            return 7;
+        }
+        std::cout << "Veyra installation layout validated.\\n"
+                  << "Root: " << layout.root.string() << '\\n'
+                  << "Editor: " << layout.editorExecutable.string() << '\\n'
+                  << "Runtime: " << layout.runtimeExecutable.string() << '\\n'
+                  << "Updater: " << layout.updaterExecutable.string() << '\\n'
+                  << "No installation files were changed.\\n";
+        return 0;
     }
 
     std::string manifestPath;
@@ -110,7 +149,6 @@ int main(int argc, char* argv[])
     }
 
     std::filesystem::path stagedPath;
-    const std::string command = argv[1];
     const bool staged = command == "stage-bundle"
         ? Veyra::Updater::extractVerifiedPayloadArchive(
             packagePath, manifest, stagingDirectory, stagedPath, &error)
