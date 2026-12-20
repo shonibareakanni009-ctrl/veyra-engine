@@ -26,6 +26,8 @@
 #include <QImage>
 #include <QPixmap>
 #include <QIcon>
+#include <QColor>
+#include <QColorDialog>
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -364,7 +366,7 @@ void EditorMainWindow::createDockPanels()
     const std::array<QDockWidget*, 5> docks = {
         m_inspectorDock, m_hierarchyDock, m_assetBrowserDock, m_outputDock, m_recentUploadsDock
     };
-    const std::array<QString, 5> labels = {
+    const std::array<QString, 5> dockLabels = {
         QStringLiteral("Inspector"), QStringLiteral("Scene Hierarchy"),
         QStringLiteral("Asset Browser"), QStringLiteral("Output"),
         QStringLiteral("Recent Uploads")
@@ -372,7 +374,7 @@ void EditorMainWindow::createDockPanels()
     for (size_t i = 0; i < docks.size(); ++i)
     {
         QAction* toggle = docks[i]->toggleViewAction();
-        toggle->setText(labels[i]);
+        toggle->setText(dockLabels[i]);
         toggle->setObjectName(QStringLiteral("TogglePanel_%1").arg(i));
         m_panelsMenu->addAction(toggle);
     }
