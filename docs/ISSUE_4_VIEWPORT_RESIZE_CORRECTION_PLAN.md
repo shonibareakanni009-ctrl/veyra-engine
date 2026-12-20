@@ -2,7 +2,7 @@
 
 **Status:** Planning checkpoint committed before implementation.
 **Target:** `main` only.
-**Owner:** Akanni writes production code; Aether reviews the plan, source behavior and evidence.
+**Developer:** ChatGPT implements and validates the code directly on `main`; the project owner provides product direction and manual acceptance.
 **Issue:** [#4 — Fix resize-handle coordinate-space mismatch in the 2D viewport](https://github.com/shonibareakanni009-ctrl/veyra-engine/issues/4)
 **Baseline:** current `main` source, checked 2026-12-20.
 
@@ -104,7 +104,7 @@ Tests should compute pointer coordinates in screen space from the viewport's act
 | Owner visual acceptance | Not verified |
 | Issue #4 closed | Open |
 
-**Next step:** Akanni implements Sections 2A–2C directly on `main`. No production code has been changed by this planning checkpoint.
+**Implementation status:** Sections 2A–2C have been implemented directly on `main` in commit `90b9ca22cfae131333d76e06e8d1f67099561da3`. Windows CI and owner-side visual acceptance remain pending.
 
 
 ## 6. Implementation checkpoint — 2026-12-20
