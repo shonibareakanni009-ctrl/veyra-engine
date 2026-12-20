@@ -250,3 +250,13 @@ This tracker separates implementation, automated verification, and owner-side ma
 - Added a branded Qt splash screen before the editor window is constructed. It uses the transparent SVG mark over its own dark gradient background and closes automatically once the editor window is shown.
 - The splash is limited to application startup; switching panels or opening editor tools does not trigger it.
 - Validation: Windows Editor Build and Windows Installer Build were triggered for commit `ebdb9eb`; results are pending. Confirm the generated ICO transparency and startup/shutdown behavior in the packaged Windows build.
+
+
+## 2026-12-20 — Installer setup options
+
+- Added an installer task to choose whether Veyra Start Menu shortcuts are created (enabled by default).
+- Kept desktop shortcut creation optional and grouped both shortcut choices under one clear installer section.
+- Kept the existing post-install editor launch checkbox and added a separate, unchecked option to launch the bundled sample scene in the runtime.
+- The install directory remains user-selectable and defaults to the existing per-user location. User projects/settings remain outside the application install directory; no file associations or automatic update actions were added because their formats and updater capabilities are not yet release-ready.
+- Expanded the Windows installer smoke test to explicitly select both shortcut tasks, verify both shortcuts are created, and verify uninstall removes them while preserving external project data.
+- **Verification status:** pending Windows Installer Build/CTest and install/uninstall smoke test. The new options are not considered validated until that workflow passes.
