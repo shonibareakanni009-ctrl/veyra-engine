@@ -242,3 +242,11 @@ This tracker separates implementation, automated verification, and owner-side ma
 - Editor and installer workflows read the Qt version from the lockfile; dependency cache keys include the lockfile so changes invalidate the relevant cached dependency state.
 - Editor/runtime workflows now trigger when the lockfile changes.
 - Validation is pending on the resulting GitHub Actions runs; this entry records implementation, not a claim that those runs have passed.
+
+## 2026-12-20 — Transparent Veyra icon and startup splash
+
+- Removed the solid rounded-square background from the source SVG so the Veyra mark renders with true transparency.
+- Updated the Windows ICO generator to preserve transparent pixels instead of painting an opaque background behind the mark.
+- Added a branded Qt splash screen before the editor window is constructed. It uses the transparent SVG mark over its own dark gradient background and closes automatically once the editor window is shown.
+- The splash is limited to application startup; switching panels or opening editor tools does not trigger it.
+- Validation: Windows Editor Build and Windows Installer Build were triggered for commit `ebdb9eb`; results are pending. Confirm the generated ICO transparency and startup/shutdown behavior in the packaged Windows build.
