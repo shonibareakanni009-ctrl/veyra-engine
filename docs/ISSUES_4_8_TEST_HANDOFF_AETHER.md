@@ -139,14 +139,26 @@ The Windows Editor Build workflow run [#73 / 50644126680](https://github.com/sho
 
 **Pass condition:** static supported images render with the scene transform and order; invalid or missing assets are warnings, not crashes; resource cleanup is deterministic. Animated GIF playback and sprite-sheet animation are outside this issue's current acceptance scope.
 
-## Implementation commits now present on main\n\n| Issue | Mainline changes |\n|---|---|\n| #4 | `90b9ca2`, `65e2630`, `e94a673`, `bcecd81` — resize math, interaction matrix, CI diagnostics |\n| #5–#6 | `e4b005b` — dock toggles/layout persistence, Recent Uploads and guarded deletion |\n| #7 | `c36a5f0` through `1d2bcc1` — editor/runtime fill color, serialization and tests |\n| #8 | `4a03f9e` through current runtime integration — ordered draw batches, bounded bimg image decode, shader compile and cached GPU texture rendering |\n\n## Evidence log — Aether to maintain
+## Implementation commits now present on main
+
+| Issue | Mainline changes |
+|---|---|
+| #4 | `90b9ca2`, `65e2630`, `e94a673`, `bcecd81` — resize math, interaction matrix, CI diagnostics |
+| #5–#6 | `e4b005b` — dock toggles/layout persistence, Recent Uploads and guarded deletion |
+| #7 | `c36a5f0` through `1d2bcc1` — editor/runtime fill color, serialization and tests |
+| #8 | `4a03f9e` through current runtime integration — ordered draw batches, bounded bimg image decode, shader compile and cached GPU texture rendering |
+
+## Evidence log — Aether to maintain
 
 For every run, record the exact commit SHA and link. Never copy a result from a previous commit and present it as evidence for a newer commit.
 
 | Date (UTC) | Issue | Commit SHA | Workflow / test | Result | Evidence URL | Notes / follow-up |
 |---|---|---|---|---|---|---|
 | 2026-12-20 | #4 | `5f2036dc5365d3200e8247f6100ab444a0eb9793` | Windows Editor Build #87 | Passed — direct viewport test and CTest passed; editor package uploaded | [Run #87](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50646558037) | 32 handle/shape data cases plus event-count invariance and minimum-size anchor test. Manual owner visual test remains open |
-| 2026-12-20 | #5–#6 | `5f2036dc5365d3200e8247f6100ab444a0eb9793` | Windows Editor Build #87 | Editor compiled and artifact uploaded | [Run #87](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50646558037) | Dock toggle, persistence, Recent Uploads and safe-delete behavior still require manual UI checks; there are not yet dedicated automated main-window tests |\n| 2026-12-20 | #7 | `5f2036dc5365d3200e8247f6100ab444a0eb9793` | Windows Editor Build #87 | Editor scene tests and CTest passed | [Run #87](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50646558037) | Runtime color tests are part of the runtime job and remain pending |\n| 2026-12-20 | #8 | `cbfe14ebbe1b0e1c20d5afd583cd7097fa660756` | Windows Runtime Build #69 | In progress at handoff update | [Run #69](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50646731765) | Runtime compile, decoder/geometry tests, shader generation and package validation not yet reported |\n| — | #4–#8 | — | Owner GUI acceptance | Not yet recorded | — | Aether must obtain owner confirmation after running the manual procedures above |
+| 2026-12-20 | #5–#6 | `5f2036dc5365d3200e8247f6100ab444a0eb9793` | Windows Editor Build #87 | Editor compiled and artifact uploaded | [Run #87](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50646558037) | Dock toggle, persistence, Recent Uploads and safe-delete behavior still require manual UI checks; there are not yet dedicated automated main-window tests |
+| 2026-12-20 | #7 | `5f2036dc5365d3200e8247f6100ab444a0eb9793` | Windows Editor Build #87 | Editor scene tests and CTest passed | [Run #87](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50646558037) | Runtime color tests are part of the runtime job and remain pending |
+| 2026-12-20 | #8 | `cbfe14ebbe1b0e1c20d5afd583cd7097fa660756` | Windows Runtime Build #69 | In progress at handoff update | [Run #69](https://github.com/shonibareakanni009-ctrl/veyra-engine/actions/runs/50646731765) | Runtime compile, decoder/geometry tests, shader generation and package validation not yet reported |
+| — | #4–#8 | — | Owner GUI acceptance | Not yet recorded | — | Aether must obtain owner confirmation after running the manual procedures above |
 
 ## Closure checklist
 
