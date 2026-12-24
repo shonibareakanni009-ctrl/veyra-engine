@@ -68,6 +68,8 @@ private:
     QDockWidget* createInformationDock(const QString& title,
                                        const QString& objectName,
                                        const QString& description);
+    void configureDockWidget(QDockWidget* dock);
+    void updateInspectorLayout();
 
     std::unique_ptr<SceneDocument> m_document;
     SceneViewport* m_sceneViewport = nullptr;

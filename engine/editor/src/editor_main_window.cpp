@@ -139,6 +139,7 @@ void EditorMainWindow::createMenus()
 
     QMenu* view = menuBar()->addMenu("&View");
     m_panelsMenu = view->addMenu("Panels");
+    m_panelsMenu->setObjectName("PanelsMenu");
     QAction* resetLayout = view->addAction("Reset Layout");
     resetLayout->setObjectName("ResetEditorLayoutAction");
     connect(resetLayout, &QAction::triggered, this, [this]() { resetWindowLayout(); });
@@ -187,7 +188,7 @@ QDockWidget* EditorMainWindow::createInformationDock(
 {
     auto* dock = new QDockWidget(title, this);
     dock->setObjectName(objectName);
-    dock->setAllowedAreas(Qt::AllDockWidgetAreas);
+    configureDockWidget(dock);
     auto* content = new QWidget(dock);
     auto* layout = new QVBoxLayout(content);
     auto* explanation = new QLabel(description, content);
@@ -199,10 +200,42 @@ QDockWidget* EditorMainWindow::createInformationDock(
     return dock;
 }
 
+void EditorMainWindow::configureDockWidget(QDockWidget* dock)
+{
+    if (dock == nullptr)
+        return;
+
+    dock->setAllowedAreas(Qt::AllDockWidgetAreas);
+    dock->setFeatures(QDockWidget::DockWidgetClosable |
+                      QDockWidget::DockWidgetMovable |
+                      QDockWidget::DockWidgetFloatable);
+}
+
+void EditorMainWindow::updateInspectorLayout()
+{
+    if (m_inspectorDock == nullptr || m_inspectorForm == nullptr)
+        return;
+
+    const Qt::DockWidgetArea area = dockWidgetArea(m_inspectorDock);
+    const bool horizontal = !m_inspectorDock->isFloating() &&
+        (area == Qt::TopDockWidgetArea || area == Qt::BottomDockWidgetArea);
+
+    m_inspectorForm->setDirection(horizontal
+        ? QBoxLayout::LeftToRight
+        : QBoxLayout::TopToBottom);
+
+    for (QWidget* column : m_transformColumns)
+    {
+        if (column != nullptr)
+            column->setMaximumWidth(horizontal ? QWIDGETSIZE_MAX : 260);
+    }
+}
+
 void EditorMainWindow::createDockPanels()
 {
     m_hierarchyDock = new QDockWidget("Scene Hierarchy", this);
     m_hierarchyDock->setObjectName("SceneHierarchyDock");
+    configureDockWidget(m_hierarchyDock);
     m_hierarchy = new QTreeWidget(m_hierarchyDock);
     m_hierarchy->setHeaderLabels({"Scene Objects"});
     m_hierarchy->setRootIsDecorated(false);
@@ -240,6 +273,7 @@ void EditorMainWindow::createDockPanels()
     m_inspectorDock->setObjectName("InspectorDock");
     auto* inspector = new QWidget(m_inspectorDock);
     m_inspectorForm = new QBoxLayout(QBoxLayout::LeftToRight, inspector);
+    m_inspectorForm->setObjectName("InspectorTransformLayout");
     m_inspectorForm->setContentsMargins(8, 5, 8, 5);
     m_inspectorForm->setSpacing(8);
     const std::array<QString, 7> labels = {
@@ -309,28 +343,20 @@ void EditorMainWindow::createDockPanels()
     });
     m_inspectorForm->addWidget(inspectorTip, 1);
     m_inspectorDock->setWidget(inspector);
-    m_inspectorDock->setAllowedAreas(Qt::AllDockWidgetAreas);
-    m_inspectorDock->setFeatures(QDockWidget::DockWidgetMovable |
-                                 QDockWidget::DockWidgetFloatable);
+    configureDockWidget(m_inspectorDock);
     m_inspectorDock->setMinimumHeight(70);
     m_inspectorDock->setMinimumWidth(190);
     connect(m_inspectorDock, &QDockWidget::dockLocationChanged, this,
-            [this](Qt::DockWidgetArea area)
-    {
-        if (m_inspectorForm == nullptr) return;
-        const bool horizontal = area == Qt::TopDockWidgetArea || area == Qt::BottomDockWidgetArea;
-        m_inspectorForm->setDirection(horizontal ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
-        for (QWidget* column : m_transformColumns)
-        {
-            if (column != nullptr) column->setMaximumWidth(horizontal ? QWIDGETSIZE_MAX : 260);
-        }
-    });
+            [this](Qt::DockWidgetArea) { updateInspectorLayout(); });
+    connect(m_inspectorDock, &QDockWidget::topLevelChanged, this,
+            [this](bool) { updateInspectorLayout(); });
     addDockWidget(Qt::TopDockWidgetArea, m_inspectorDock);
 
     m_assetBrowserDock = createInformationDock("Asset Browser", "AssetBrowserDock",
         "Project asset browser. Imported scene images are listed in Recent Uploads.");
     m_outputDock = new QDockWidget("Output", this);
     m_outputDock->setObjectName("OutputDock");
+    configureDockWidget(m_outputDock);
     m_outputLog = new QPlainTextEdit(m_outputDock);
     m_outputLog->setReadOnly(true);
     m_outputLog->setMaximumBlockCount(2000);
@@ -356,8 +382,7 @@ void EditorMainWindow::createDockPanels()
     m_removeRecentUploadButton->setObjectName("RemoveRecentUploadButton");
     recentLayout->addWidget(m_removeRecentUploadButton);
     m_recentUploadsDock->setWidget(recentContent);
-    m_recentUploadsDock->setAllowedAreas(Qt::AllDockWidgetAreas);
-    m_recentUploadsDock->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable);
+    configureDockWidget(m_recentUploadsDock);
     addDockWidget(Qt::BottomDockWidgetArea, m_recentUploadsDock);
     tabifyDockWidget(m_assetBrowserDock, m_recentUploadsDock);
     connect(m_removeRecentUploadButton, &QPushButton::clicked,
@@ -375,10 +400,11 @@ void EditorMainWindow::createDockPanels()
     {
         QAction* toggle = docks[i]->toggleViewAction();
         toggle->setText(dockLabels[i]);
-        toggle->setObjectName(QStringLiteral("TogglePanel_%1").arg(i));
+        toggle->setObjectName(QStringLiteral("TogglePanel_%1").arg(docks[i]->objectName()));
         m_panelsMenu->addAction(toggle);
     }
     restoreWindowLayout();
+    updateInspectorLayout();
     updateRuntimeActions();
 }
 
@@ -809,10 +835,16 @@ void EditorMainWindow::restoreWindowLayout()
     QSettings settings;
     const QByteArray geometry = settings.value(QStringLiteral("editor/windowGeometry")).toByteArray();
     const QByteArray state = settings.value(QStringLiteral("editor/windowState")).toByteArray();
-    bool restored = false;
-    if (!geometry.isEmpty()) restored = restoreGeometry(geometry);
-    if (!state.isEmpty()) restored = restoreState(state, 1) && restored;
-    if (!restored) resetWindowLayout();
+    const bool geometryRestored = geometry.isEmpty() || restoreGeometry(geometry);
+    const bool stateRestored = state.isEmpty() || restoreState(state, 1);
+
+    if (!geometryRestored)
+        resize(1440, 900);
+
+    if (!stateRestored || (geometry.isEmpty() && state.isEmpty()))
+        resetWindowLayout();
+
+    updateInspectorLayout();
 }
 
 void EditorMainWindow::resetWindowLayout()
@@ -822,30 +854,34 @@ void EditorMainWindow::resetWindowLayout()
     settings.remove(QStringLiteral("editor/windowState"));
     resize(1440, 900);
     if (m_hierarchyDock != nullptr) {
+        m_hierarchyDock->setFloating(false);
         addDockWidget(Qt::LeftDockWidgetArea, m_hierarchyDock);
         m_hierarchyDock->show();
     }
     if (m_inspectorDock != nullptr) {
+        m_inspectorDock->setFloating(false);
         addDockWidget(Qt::TopDockWidgetArea, m_inspectorDock);
         m_inspectorDock->show();
     }
     if (m_assetBrowserDock != nullptr) {
+        m_assetBrowserDock->setFloating(false);
         addDockWidget(Qt::BottomDockWidgetArea, m_assetBrowserDock);
         m_assetBrowserDock->show();
     }
     if (m_outputDock != nullptr) {
+        m_outputDock->setFloating(false);
         addDockWidget(Qt::BottomDockWidgetArea, m_outputDock);
         m_outputDock->show();
     }
     if (m_recentUploadsDock != nullptr) {
+        m_recentUploadsDock->setFloating(false);
         addDockWidget(Qt::BottomDockWidgetArea, m_recentUploadsDock);
         m_recentUploadsDock->show();
     }
     if (m_assetBrowserDock && m_outputDock) tabifyDockWidget(m_assetBrowserDock, m_outputDock);
     if (m_assetBrowserDock && m_recentUploadsDock) tabifyDockWidget(m_assetBrowserDock, m_recentUploadsDock);
     if (m_outputDock) m_outputDock->raise();
-    if (m_inspectorDock && m_inspectorForm)
-        m_inspectorForm->setDirection(QBoxLayout::LeftToRight);
+    updateInspectorLayout();
 }
 
 QString EditorMainWindow::resolveRuntimeExecutable() const

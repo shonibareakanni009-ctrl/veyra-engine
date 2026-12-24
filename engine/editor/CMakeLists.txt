@@ -62,4 +62,27 @@ if(BUILD_TESTING)
  set_tests_properties(VeyraSceneViewportInteractionTests PROPERTIES
   ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_DEBUG_PLUGINS=1"
  )
+
+ qt_add_executable(VeyraDockPanelTests
+  tests/dock_panel_tests.cpp
+  src/editor_main_window.cpp
+  src/editor_main_window.h
+  src/scene_viewport.cpp
+  src/scene_viewport.h
+  src/scene_document.cpp
+  src/scene_document.h
+ )
+ target_link_libraries(VeyraDockPanelTests PRIVATE Qt6::Test Qt6::Widgets)
+ target_include_directories(VeyraDockPanelTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+ target_compile_features(VeyraDockPanelTests PRIVATE cxx_std_20)
+ if(MSVC)
+  target_compile_options(VeyraDockPanelTests PRIVATE /W4 /permissive-)
+ else()
+  target_compile_options(VeyraDockPanelTests PRIVATE -Wall -Wextra -Wpedantic)
+ endif()
+ set_target_properties(VeyraDockPanelTests PROPERTIES WIN32_EXECUTABLE FALSE)
+ add_test(NAME VeyraDockPanelTests COMMAND VeyraDockPanelTests)
+ set_tests_properties(VeyraDockPanelTests PROPERTIES
+  ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_DEBUG_PLUGINS=1"
+ )
 endif()
