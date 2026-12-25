@@ -2,17 +2,25 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#080d1b"><meta name="description" content="Fly, thrust, orbit and explore in Veyra Space Flight Simulator, a free 2D browser game.">
-<title>Veyra SFS — 2D Space Flight Simulator</title><link rel="stylesheet" href="sfs.css">
+<meta name="theme-color" content="#050916"><meta name="description" content="Fly through deep space, navigate distant beacons, manage propellant and dock with a detailed orbital station in Veyra SFS.">
+<title>Veyra SFS — Deep Space Flight Simulator</title><link rel="stylesheet" href="sfs.css">
 </head>
 <body>
-<header><a href="/" class="brand"><b>V</b> VEYRA <span>ENGINE</span></a><a href="/">← Back to Veyra</a></header>
-<main>
-<section class="intro"><div><small>VEYRA ENGINE · BROWSER TEST PROJECT 02</small><h1>Space Flight <em>Simulator</em></h1><p>Complete a series of flight challenges. Master thrust, momentum, gravity, fuel management and precision approaches across four missions.</p></div><div class="chip">2D FLIGHT TEST <b>BUILD 0.1</b></div></section>
-<section class="frame"><div class="hud"><span>VESSEL <b>VF-01</b></span><span>FUEL <b id="fuel">100%</b></span><span>SPEED <b id="speed">0</b></span><span>ALTITUDE <b id="altitude">—</b></span><span>TARGET <b id="target-progress">1 / 1</b></span><button id="pause">Ⅱ</button></div><canvas id="space" width="1000" height="600" aria-label="Veyra Space Flight Simulator"></canvas>
-<div class="overlay" id="overlay"><div class="panel"><small id="mission-label">MISSION 01 · ORBITAL TRAINING</small><div class="glyph">✦</div><h2 id="title">First Flight</h2><p id="message">Use thrust to leave the launch zone, steer around the planet and reach the glowing orbital beacon.</p><div class="mission-picker"><label for="mission-select">SELECT MISSION</label><select id="mission-select"><option value="0">01 · First Flight</option><option value="1">02 · Beacon Circuit</option><option value="2">03 · Fuel Discipline</option><option value="3">04 · Precision Docking</option></select></div><button id="start">Launch mission →</button></div></div></section>
-<section class="mission-briefs"><div class="mission-heading"><small>FLIGHT CAMPAIGN · FOUR MISSIONS</small><h2>From first lift-off to precision docking.</h2><p>Choose any mission from the launch panel. Each challenge tests a different flight skill.</p></div><div class="mission-grid"><article><span>01 · TRAINING</span><h3>First Flight</h3><p>Learn thrust and gravity. Reach the first orbital beacon.</p></article><article><span>02 · NAVIGATION</span><h3>Beacon Circuit</h3><p>Visit three waypoints in sequence while managing momentum.</p></article><article><span>03 · FUEL MANAGEMENT</span><h3>Fuel Discipline</h3><p>Reach the remote beacon with at least 45% fuel remaining.</p></article><article><span>04 · PRECISION</span><h3>Precision Docking</h3><p>Approach the orbital station at less than 35 speed units.</p></article></div></section>
-<section class="controls"><div><b>FLIGHT CONTROLS</b><p><kbd>A</kbd> / <kbd>D</kbd> or <kbd>←</kbd> / <kbd>→</kbd> rotate · <kbd>W</kbd> / <kbd>↑</kbd> thrust · <kbd>S</kbd> / <kbd>↓</kbd> brake · <kbd>P</kbd> pause</p></div><div class="touch"><button data-key="left">↶</button><button data-key="thrust">▲</button><button data-key="right">↷</button><button data-key="brake">▼</button></div></section>
-<footer><span>VEYRA SFS · 2D BROWSER PROTOTYPE</span><button id="reset">↻ Restart mission</button></footer>
-</main><script src="sfs.js"></script>
+<main class="simulator" id="simulator">
+  <canvas id="space" aria-label="Full-screen Veyra 2D space flight simulator"></canvas>
+  <header class="topbar"><a href="/" class="brand"><b>V</b> VEYRA <span>SPACE SYSTEMS</span></a><div class="top-status"><i></i> FLIGHT SIMULATION <span>·</span> BUILD 0.2</div><a class="exit" href="/">EXIT SIMULATOR ↗</a></header>
+  <section class="hud-top" aria-label="Flight telemetry">
+    <div class="telemetry"><small>VESSEL</small><b>VF-01 <em>WAYFARER</em></b></div>
+    <div class="telemetry"><small>PROPELLANT</small><b id="fuel">100%</b><div class="meter"><i id="fuel-meter"></i></div></div>
+    <div class="telemetry"><small>VELOCITY</small><b id="speed">0.0 <em>m/s ×10</em></b></div>
+    <div class="telemetry"><small>ALTITUDE</small><b id="altitude">—</b></div>
+    <div class="telemetry target-telemetry"><small>NAVIGATION</small><b id="target-progress">TARGET 01 / 01</b><span id="target-name">ORBITAL BEACON</span></div>
+    <button id="pause" class="icon-button" aria-label="Pause simulation">Ⅱ</button>
+  </section>
+  <aside class="mission-readout"><small id="mission-tag">MISSION 01 · ORBITAL TRAINING</small><b id="mission-name">FIRST FLIGHT</b><p id="mission-hint">Reach the orbital beacon.</p><div class="readout-rule"></div><small>FLIGHT DIRECTOR</small><span id="director">Awaiting launch authorization.</span></aside>
+  <aside class="nav-readout"><small>FLIGHT INSTRUMENTS</small><div class="instrument-row"><span>HEADING</span><b id="heading">000°</b></div><div class="instrument-row"><span>THRUST</span><b id="thrust-state">IDLE</b></div><div class="instrument-row"><span>RANGE TO TARGET</span><b id="range">—</b></div><div class="instrument-row"><span>ELAPSED</span><b id="elapsed">00:00</b></div><div class="nav-divider"></div><small>PROXIMITY RADAR</small><canvas id="radar" width="180" height="180" aria-label="Proximity radar"></canvas></aside>
+  <div class="bottom-bar"><div class="control-hint"><kbd>A</kbd><kbd>D</kbd> ROTATE <span>·</span> <kbd>W</kbd> THRUST <span>·</span> <kbd>S</kbd> BRAKE <span>·</span> <kbd>P</kbd> PAUSE</div><div class="flight-state"><i></i><span id="flight-state">SYSTEMS STANDBY</span></div><div class="touch"><button data-key="left">↶</button><button data-key="thrust">▲</button><button data-key="right">↷</button><button data-key="brake">▼</button></div></div>
+  <div class="overlay" id="overlay"><div class="panel"><div class="panel-kicker"><span>VEYRA DEEP SPACE PROGRAM</span><span>VF-01 / FLIGHT DECK</span></div><div class="panel-mark">✦</div><small id="panel-label">MISSION 01 · ORBITAL TRAINING</small><h1 id="panel-title">Beyond the<br><em>launch window.</em></h1><p id="panel-message">Take command of the Wayfarer. Navigate open space, manage your velocity and reach the orbital beacon.</p><div class="mission-picker"><label for="mission-select">FLIGHT ASSIGNMENT</label><select id="mission-select"><option value="0">01 · First Flight — Orbital Training</option><option value="1">02 · Beacon Circuit — Deep Navigation</option><option value="2">03 · Fuel Discipline — Long-Range Flight</option><option value="3">04 · Precision Docking — Station Approach</option></select></div><div class="mission-specs"><div><small>ENVIRONMENT</small><b>DEEP SPACE</b></div><div><small>VESSEL</small><b>VF-01</b></div><div><small>FLIGHT MODE</small><b>MANUAL</b></div></div><button id="start">AUTHORIZE LAUNCH <span>→</span></button></div></div>
+</main>
+<script src="sfs.js"></script>
 </body></html>
