@@ -11,7 +11,7 @@ let ship,cam,stars=[],state="ready",last=0,raf=0,fuel=100,elapsed=0,missionIndex
 const G=.000085;
 const mission=()=>missions[missionIndex],target=()=>mission().targets[targetIndex];
 function reset(){ship={x:0,y:-165,vx:0,vy:-24,angle:-Math.PI/2,r:13};cam={x:0,y:-165};fuel=100;elapsed=0;targetIndex=0;state="ready";stars=Array.from({length:260},()=>({x:(Math.random()-.5)*2600,y:(Math.random()-.5)*2200,s:Math.random()*1.7+.3,a:Math.random()*.6+.25}));hud();draw()}
-function hud(){$("fuel").textContent=Math.round(fuel)+"%";$("speed").textContent=Math.round(Math.hypot(ship.vx,ship.vy)*10);$("altitude").textContent=Math.max(0,Math.round(Math.hypot(ship.x,ship.y)-planet.r))+" u";$("target-progress").textContent=(targetIndex+1)+" / "+mission().targets.length}
+function hud(){$("fuel").textContent=Math.round(fuel)+"%";$("speed").textContent=Math.round(Math.hypot(ship.vx,ship.vy)*10);$("altitude").textContent=Math.max(0,Math.round(Math.hypot(ship.x,ship.y)-planet.r))+" u";$("target-progress").textContent=Math.min(targetIndex+1,mission().targets.length)+" / "+mission().targets.length}
 function panel(kind){
  $("overlay").classList.remove("hidden");
  const m=mission(),t=target();
