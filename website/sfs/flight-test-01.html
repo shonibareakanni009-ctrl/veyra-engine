@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VEYRA SFS — Orbital Flight</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020611;color:#d9edff;font:14px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace}
+canvas{display:block;width:100vw;height:100vh;background:#020611}
+#hud{position:fixed;inset:14px;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-start}
+.panel{background:linear-gradient(135deg,#071525df,#07101bd9);border:1px solid #28516b;border-radius:8px;padding:12px 14px;box-shadow:0 0 22px #00101e;backdrop-filter:blur(5px);min-width:205px}
+h1{font-size:13px;letter-spacing:3px;color:#78d8ff;margin:0 0 8px} .muted{color:#7595aa}.val{color:#f0f8ff;font-weight:bold}.line{display:flex;justify-content:space-between;gap:18px;margin:3px 0}
+#right{display:flex;flex-direction:column;gap:9px;align-items:flex-end}#mission{max-width:270px}#fuelbar{height:7px;background:#172d3b;margin-top:7px;border-radius:5px;overflow:hidden}#fuelFill{height:100%;width:100%;background:#55d6bd}
+#help{position:fixed;left:50%;bottom:13px;transform:translateX(-50%);background:#071525dd;border:1px solid #28516b;border-radius:7px;padding:8px 13px;color:#a9c6d8;white-space:nowrap;pointer-events:none}
+#overlay{position:fixed;inset:0;display:grid;place-items:center;background:#020611d9;z-index:5}
+#card{max-width:550px;margin:20px;padding:26px;background:#071525;border:1px solid #38718d;border-radius:12px;box-shadow:0 0 60px #12364d}
+#card h2{color:#78d8ff;letter-spacing:3px;margin:0 0 10px}#card p{color:#b4c9d8;line-height:1.65}
+button{background:#0e3045;color:#e5f8ff;border:1px solid #4b9bb8;border-radius:6px;padding:11px 18px;font:inherit;cursor:pointer}button:hover{background:#164761}
+#toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:19px;color:#b9f4ff;text-shadow:0 2px 12px #000;pointer-events:none;text-align:center}
+@media(max-width:700px){#hud{inset:7px}.panel{min-width:0;padding:8px;font-size:11px}#mission{max-width:185px}#help{font-size:10px;max-width:95vw;white-space:normal;text-align:center}}
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+ <div class="panel"><h1>VEYRA / FLIGHT SYSTEMS</h1>
+  <div class="line"><span class="muted">ALTITUDE</span><span class="val" id="alt">—</span></div>
+  <div class="line"><span class="muted">VELOCITY</span><span class="val" id="vel">—</span></div>
+  <div class="line"><span class="muted">ORBIT</span><span class="val" id="orbit">—</span></div>
+  <div class="line"><span class="muted">APOAPSIS</span><span class="val" id="apo">—</span></div>
+  <div class="line"><span class="muted">PERIAPSIS</span><span class="val" id="peri">—</span></div>
+  <div class="line"><span class="muted">FUEL</span><span class="val" id="fuel">100%</span></div><div id="fuelbar"><div id="fuelFill"></div></div>
+ </div>
+ <div id="right">
+  <div class="panel" id="mission"><h1>MISSION CONTROL</h1><div id="missionText">Achieve a stable orbit around Aster.</div><div class="muted" style="margin-top:8px">OBJECTIVE</div><div id="objective">Raise periapsis above 180 km.</div></div>
+  <div class="panel"><h1>FLIGHT MODE</h1><div class="line"><span class="muted">THROTTLE</span><span class="val" id="thr">0%</span></div><div class="line"><span class="muted">PROGRADE</span><span class="val" id="pro">—</span></div><div class="line"><span class="muted">TIME</span><span class="val" id="time">1×</span></div><div class="line"><span class="muted">SAS</span><span class="val" id="sas">OFF</span></div></div>
+ </div>
+</div>
+<div id="help">W / ↑ THRUST · A D / ← → ROTATE · X CUT THROTTLE · SPACE PAUSE · R RESTART · +/- TIME WARP</div>
+<div id="toast"></div>
+<div id="overlay"><div id="card"><h2>VEYRA SFS // FLIGHT TEST 01</h2><p>You are piloting a small orbital transfer vehicle above Aster. Gravity follows an inverse-square law. Build horizontal velocity, shape your orbit, and raise your periapsis to establish a stable orbit. The station is in a low circular orbit — rendezvous is the next challenge.</p><p><b>Controls:</b> W thrust, A/D rotate, X cut throttle, +/- time warp. Your engine accelerates the ship; it does not magically cancel velocity.</p><button id="start">START FLIGHT</button></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+let W,H,dpr,stars=[],keys={},paused=true,warp=1,simTime=0,last=0,toastUntil=0;
+const G=6.6743e-11, M=5.2e23, R=6.0e5, mu=G*M;
+let ship,station,missionDone=false;
+const $=id=>document.getElementById(id);
+function resize(){W=canvas.width=Math.floor(innerWidth*(dpr=devicePixelRatio||1));H=canvas.height=Math.floor(innerHeight*dpr);canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';ctx.setTransform(dpr,0,0,dpr,0,0);W=innerWidth;H=innerHeight;stars=Array.from({length:700},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.35+.2,a:Math.random()*.7+.15,p:Math.random()*6.28}));}
+function reset(){ship={x:R+260000,y:0,vx:0,vy:Math.sqrt(mu/(R+260000))*0.45,angle:-Math.PI/2,throttle:0,fuel:1000,mass:12500,alive:true};station={r:R+360000,phase:1.45};simTime=0;missionDone=false;warp=1;toast('Flight initialized. Establish orbit.');}
+function toast(t){$('toast').textContent=t;toastUntil=performance.now()+2600;}
+function orbital(){let r=Math.hypot(ship.x,ship.y),v2=ship.vx**2+ship.vy**2,energy=v2/2-mu/r,h=ship.x*ship.vy-ship.y*ship.vx,e=Math.sqrt(Math.max(0,1+2*energy*h*h/(mu*mu))),a=energy<0?-mu/(2*energy):Infinity;return {r,energy,e,a,peri:energy<0?a*(1-e)-R:-1,apo:energy<0?a*(1+e)-R:Infinity}}
+function step(dt){if(!ship.alive||paused)return;
+ const sub=Math.max(1,Math.ceil(dt/.025)),h=dt/sub;
+ for(let i=0;i<sub;i++){
+  const r=Math.hypot(ship.x,ship.y),ax=-mu*ship.x/(r*r*r),ay=-mu*ship.y/(r*r*r);
+  if(keys['a']||keys['arrowleft'])ship.angle-=2.25*h;
+  if(keys['d']||keys['arrowright'])ship.angle+=2.25*h;
+  let thrust=(keys['w']||keys['arrowup'])&&ship.fuel>0?1:0;ship.throttle=thrust;
+  if(thrust){const force=235000,acc=force/ship.mass;ship.vx+=Math.cos(ship.angle)*acc*h;ship.vy+=Math.sin(ship.angle)*acc*h;let used=force/(315*9.80665)*h;ship.fuel=Math.max(0,ship.fuel-used);ship.mass=Math.max(8000,ship.mass-used);}
+  ship.vx+=ax*h;ship.vy+=ay*h;ship.x+=ship.vx*h;ship.y+=ship.vy*h;simTime+=h;
+  if(r<R*.99){ship.alive=false;toast('VEHICLE LOST — IMPACT');}
+ }
+ const o=orbital();if(!missionDone&&o.peri>180000&&o.apo<1800000){missionDone=true;toast('ORBIT ACHIEVED — MISSION COMPLETE');$('objective').textContent='Stable orbit achieved. Rendezvous with station next.';}
+}
+function draw(){ctx.clearRect(0,0,W,H);let cam={x:ship.x,y:ship.y},scale=Math.min(W,H)*.00000072;
+ for(const s of stars){ctx.globalAlpha=s.a*(.8+.2*Math.sin(performance.now()*.001+s.p));ctx.fillStyle='#c9eaff';ctx.fillRect(s.x,s.y,s.r,s.r)}ctx.globalAlpha=1;
+ const px=W/2-cam.x*scale,py=H/2-cam.y*scale,pr=R*scale;
+ let glow=ctx.createRadialGradient(px,py,pr*.8,px,py,pr*1.8);glow.addColorStop(0,'#b5e9ff22');glow.addColorStop(1,'#52a8ff00');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(px,py,pr*1.8,0,Math.PI*2);ctx.fill();
+ let g=ctx.createRadialGradient(px-pr*.3,py-pr*.4,pr*.08,px,py,pr);g.addColorStop(0,'#62b3cb');g.addColorStop(.5,'#22617d');g.addColorStop(1,'#071a37');ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,pr,0,Math.PI*2);ctx.fill();
+ ctx.save();ctx.beginPath();ctx.arc(px,py,pr,0,Math.PI*2);ctx.clip();ctx.strokeStyle='#8ad8e533';for(let i=0;i<9;i++){ctx.beginPath();ctx.ellipse(px,py,pr*(.25+i*.1),pr*(.08+i*.025),-.25,0,Math.PI*2);ctx.stroke()}ctx.restore();
+ ctx.strokeStyle='#66d9ff88';ctx.lineWidth=3;ctx.beginPath();ctx.arc(px,py,pr*1.015,0,Math.PI*2);ctx.stroke();
+ const o=orbital();if(o.energy<0&&o.a<1e10){ctx.strokeStyle='#7bdcff55';ctx.lineWidth=1.2;ctx.setLineDash([5,7]);ctx.beginPath();let p=o.a*(1-o.e*o.e),arg=Math.atan2(ship.y,ship.x)-Math.atan2(ship.vy*ship.x-ship.vx*ship.y,ship.x*ship.vx+ship.y*ship.vy);for(let k=0;k<=240;k++){let nu=k/240*Math.PI*2,rr=p/(1+o.e*Math.cos(nu));let x=px+rr*Math.cos(nu+arg)*scale,y=py+rr*Math.sin(nu+arg)*scale;k?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();ctx.setLineDash([])}
+ let sx=station.r*Math.cos(station.phase+simTime*Math.sqrt(mu/Math.pow(station.r,3))),sy=station.r*Math.sin(station.phase+simTime*Math.sqrt(mu/Math.pow(station.r,3))),screenX=W/2+(sx-cam.x)*scale,screenY=H/2+(sy-cam.y)*scale;
+ ctx.strokeStyle='#ffffff22';ctx.setLineDash([3,6]);ctx.beginPath();ctx.arc(px,py,station.r*scale,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+ ctx.save();ctx.translate(screenX,screenY);ctx.rotate(Math.atan2(sy,sx)+Math.PI/2);ctx.scale(Math.max(.55,Math.min(1.8,scale*950000)),Math.max(.55,Math.min(1.8,scale*950000)));
+ ctx.strokeStyle='#a7c9d9';ctx.lineWidth=3;ctx.fillStyle='#637f91';ctx.fillRect(-28,-8,56,16);ctx.fillStyle='#284f6a';ctx.fillRect(-78,-5,48,10);ctx.fillRect(30,-5,48,10);ctx.fillStyle='#28627d';ctx.fillRect(-105,-26,55,17);ctx.fillRect(50,-26,55,17);ctx.strokeStyle='#8edcff';ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(0,-30);ctx.stroke();ctx.fillStyle='#9edfff';ctx.beginPath();ctx.arc(0,0,7,0,7);ctx.fill();ctx.restore();
+ ctx.save();ctx.translate(W/2,H/2);ctx.rotate(ship.angle);ctx.fillStyle=ship.throttle?'#ffb36b':'#d7e8f3';ctx.beginPath();ctx.moveTo(16,0);ctx.lineTo(-11,-8);ctx.lineTo(-7,0);ctx.lineTo(-11,8);ctx.closePath();ctx.fill();ctx.strokeStyle='#6ddcff';ctx.lineWidth=1;ctx.stroke();if(ship.throttle){ctx.fillStyle='#ff8d43';ctx.beginPath();ctx.moveTo(-8,-3);ctx.lineTo(-21,0);ctx.lineTo(-8,3);ctx.fill()}ctx.restore();
+ ctx.fillStyle='#8bcce5';ctx.font='11px monospace';ctx.fillText('AST-01 / ASTER',Math.max(10,px-pr*.5),Math.max(20,py-pr-12));ctx.fillStyle='#a8dff2';ctx.fillText('VEYRA ORBITAL OUTPOST',screenX+12,screenY-12);
+}
+function updateHud(){const o=orbital(),alt=o.r-R,v=Math.hypot(ship.vx,ship.vy),ecc=o.e;$('alt').textContent=(alt/1000).toFixed(1)+' km';$('vel').textContent=v.toFixed(1)+' m/s';$('orbit').textContent=o.energy>=0?'ESCAPE / SUBORBITAL':ecc<.03?'NEAR CIRCULAR':ecc<1?'ELLIPTICAL':'UNBOUND';$('apo').textContent=o.energy<0?(o.apo/1000).toFixed(1)+' km':'∞';$('peri').textContent=o.energy<0?(o.peri/1000).toFixed(1)+' km':'—';$('fuel').textContent=(ship.fuel/10).toFixed(1)+'%';$('fuelFill').style.width=(ship.fuel/10)+'%';$('thr').textContent=Math.round(ship.throttle*100)+'%';$('pro').textContent=v?((Math.atan2(ship.vy,ship.vx)*180/Math.PI+360)%360).toFixed(0)+'°':'—';$('time').textContent=warp+'×';$('sas').textContent='OFF';}
+function frame(t){let dt=Math.min(.05,(t-last)/1000||0);last=t;if(!paused)step(dt*warp);draw();updateHud();if(t>toastUntil)$('toast').textContent='';requestAnimationFrame(frame)}
+addEventListener('keydown',e=>{let k=e.key.toLowerCase();keys[k]=true;if([' ','arrowup','arrowleft','arrowright'].includes(k))e.preventDefault();if(k===' '){paused=!paused;toast(paused?'PAUSED':'FLIGHT RESUMED')}if(k==='x'){keys.w=false;keys.arrowup=false;ship.throttle=0}if(k==='r'){reset();paused=false}if(k==='+'||k==='=')warp=Math.min(16,warp*2);if(k==='-')warp=Math.max(1,warp/2)});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+$('start').onclick=()=>{paused=false;$('overlay').style.display='none';toast('Flight online. Good luck, pilot.')};
+resize();addEventListener('resize',resize);reset();requestAnimationFrame(frame);
+})();
+</script></body></html>
