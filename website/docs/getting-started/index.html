@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090d18"><meta name="description" content="Build the Veyra Engine from source: prerequisites, CMake configuration, targets, tests, and known limitations."><title>Getting Started — Veyra Engine</title><link rel="stylesheet" href="/styles.css"></head>
+<body>
+<header class="topbar"><a class="brand" href="/"><b>V</b> VEYRA <span>ENGINE</span></a><nav><a href="/">Home</a><a href="/progress/">Development</a><a href="/docs/">Documentation</a><a href="https://github.com/shonibareakanni009-ctrl/veyra-engine">GitHub ↗</a></nav><a class="nav-cta" href="/docs/">Docs home ↗</a></header>
+<main class="doc-article">
+<div class="doc-meta">DEVELOPER GUIDE · SOURCE BUILD</div>
+<h1>Getting started with Veyra</h1>
+<p>This guide is for developers who want to inspect or build the current native editor and runtime from source. Veyra is in active development; these instructions describe the repository as it exists today, not a stable end-user SDK.</p>
+<div class="doc-callout"><strong>Current target:</strong> Windows x64 is the first distribution target. The project uses C++20 and CMake. The editor and runtime are separate targets; Qt is required for the editor, while the runtime is designed to remain Qt-free.</div>
+<h2>1. Get the source</h2>
+<p>Clone the repository and enter the project directory:</p>
+<pre><code>git clone https://github.com/shonibareakanni009-ctrl/veyra-engine.git
+cd veyra-engine</code></pre>
+<p>Use the <code>main</code> branch for the current development state. Check the <a href="https://github.com/shonibareakanni009-ctrl/veyra-engine/blob/main/docs/PROGRESS.md">progress tracker</a> before relying on a feature or build result.</p>
+<h2>2. Prerequisites</h2>
+<ul>
+<li>A C++20-capable compiler and a supported native build environment. The primary verified CI target is Windows x64.</li>
+<li>CMake 3.28 or newer.</li>
+<li>Qt 6.8 with Widgets, Test, and Svg components to build the desktop editor and its tests.</li>
+<li>Git with network access for CMake FetchContent dependencies used by the runtime.</li>
+</ul>
+<p>The runtime build fetches pinned SDL3, nlohmann/json, and bgfx.cmake dependencies using the versions and integrity values in <code>engine/dependencies.lock.json</code>. The editor's CMake project requires an installed Qt 6.8 package. On Windows, the editor build also expects the generated Veyra icon file to be supplied through <code>VEYRA_ICON_FILE</code>, as configured by the repository's Windows build workflow.</p>
+<h2>3. Configure the native project</h2>
+<p>The top-level native CMake project is <code>engine/</code>. Configure the editor and runtime independently so you can build only the component you need.</p>
+<h3>Runtime only</h3>
+<pre><code>cmake -S engine -B build/runtime -DVEYRA_BUILD_EDITOR=OFF -DVEYRA_BUILD_RUNTIME=ON
+cmake --build build/runtime --config Release</code></pre>
+<h3>Editor only</h3>
+<p>Make sure Qt 6.8 is discoverable by CMake. If your Qt installation is not on the default package search path, set <code>CMAKE_PREFIX_PATH</code> to the Qt installation prefix.</p>
+<pre><code>cmake -S engine -B build/editor -DVEYRA_BUILD_EDITOR=ON -DVEYRA_BUILD_RUNTIME=OFF -DCMAKE_PREFIX_PATH="C:/Qt/6.8.*/msvc2022_64"
+cmake --build build/editor --config Release</code></pre>
+<p>Replace the example Qt path with the actual path on your machine. For a Windows editor build, generate the icon first using the repository's icon script and pass the resulting <code>.ico</code> path as <code>-DVEYRA_ICON_FILE=...</code> when configuring.</p>
+<h3>Both components</h3>
+<pre><code>cmake -S engine -B build/native -DVEYRA_BUILD_EDITOR=ON -DVEYRA_BUILD_RUNTIME=ON
+cmake --build build/native --config Release</code></pre>
+<p>Building both requires all editor and runtime prerequisites. The CMake project rejects a configuration where both components are disabled.</p>
+<h2>4. Run automated tests</h2>
+<p>Configure with testing enabled (the default through CTest), build the test targets, then run:</p>
+<pre><code>ctest --test-dir build/runtime -C Release --output-on-failure
+ctest --test-dir build/editor -C Release --output-on-failure</code></pre>
+<p>Run the test command for each build directory you configured. The editor tests use Qt's offscreen platform in CI. A passing automated test suite does not replace the manual GUI and visual acceptance checks recorded in the progress tracker.</p>
+<h2>5. Explore the scene format</h2>
+<p>The current scene document uses JSON with the format identifier <code>veyra-scene</code> and <code>formatVersion: 1</code>. The sample at <a href="https://github.com/shonibareakanni009-ctrl/veyra-engine/blob/main/engine/runtime/examples/first-scene.vscene"><code>engine/runtime/examples/first-scene.vscene</code></a> contains rectangle, circle, and triangle objects.</p>
+<p>Each object currently includes a stable ID, name, shape, asset path, position, dimensions, rotation, scale, and visibility. Sprite objects can reference imported image assets. Treat this as an evolving development format; do not assume forward compatibility or a finalized public schema.</p>
+<h2>6. Understand the repository</h2>
+<ul>
+<li><code>engine/editor/</code> — Qt 6 Widgets desktop editor and editor tests.</li>
+<li><code>engine/runtime/</code> — standalone SDL3 runtime, scene loading, geometry, sprite assets, renderer, examples, and tests.</li>
+<li><code>engine/dependencies.lock.json</code> — pinned third-party dependency metadata.</li>
+<li><code>docs/</code> — architecture, roadmap, progress, decisions, execution plans, distribution, and test documentation.</li>
+<li><code>website/</code> — static public website plus standalone browser demonstrations.</li>
+<li><code>installer/</code> and <code>updater/</code> — Windows distribution prototypes.</li>
+</ul>
+<h2>7. Current limitations</h2>
+<ul>
+<li>The delivered native editor/runtime slice is 2D. A complete 3D renderer and 3D editor workflow are later roadmap work.</li>
+<li>Editor Run/Stop is implemented, but its owner-side manual acceptance remains open.</li>
+<li>Installer clean-machine GUI acceptance remains open; Windows Smart App Control may block unsigned components.</li>
+<li>The updater verifies and stages local update material, but remote download, transactional apply, crash recovery, and rollback are not complete.</li>
+<li>Physics, animation, audio, general-purpose scripting, exporting, and broad platform support are not complete engine features.</li>
+<li>Veyra Adventure and Veyra Space Flight Simulator are standalone browser projects, not engine exports.</li>
+</ul>
+<h2>8. Where to go next</h2>
+<ul>
+<li><a href="/progress/">Read the current development tracker</a>.</li>
+<li><a href="https://github.com/shonibareakanni009-ctrl/veyra-engine/blob/main/docs/ARCHITECTURE.md">Study the architecture notes</a>.</li>
+<li><a href="https://github.com/shonibareakanni009-ctrl/veyra-engine/blob/main/docs/ROADMAP.md">Review roadmap and acceptance gates</a>.</li>
+<li><a href="https://github.com/shonibareakanni009-ctrl/veyra-engine/tree/main/docs/testing">Use the existing test plans</a>.</li>
+<li><a href="https://github.com/shonibareakanni009-ctrl/veyra-engine">Open the source repository</a>.</li>
+</ul>
+<p><a href="/docs/">← Back to documentation home</a></p>
+</main>
+<footer class="site-footer"><a class="brand" href="/"><b>V</b> VEYRA <span>ENGINE</span></a><span>Developer documentation · Early development</span><a href="/progress/">View progress ↗</a></footer>
+</body></html>
