@@ -16,6 +16,7 @@
 #include <QtTest>
 
 #include <array>
+#include <utility>
 
 namespace
 {
