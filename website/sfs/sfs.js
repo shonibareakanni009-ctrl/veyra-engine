@@ -21,17 +21,60 @@ function launch(){try{if(state==="playing")return;if(state==="paused"||state==="
 function pause(){if(state==="playing"){state="paused";cancelAnimationFrame(raf);panel("paused")}else if(state==="paused"){state="playing";$("overlay").classList.add("hidden");last=performance.now();raf=requestAnimationFrame(loop)}}
 function finishTarget(){if(mission().fuelReserve&&fuel<mission().fuelReserve){state="reserve";panel("reserve");return}if(mission().speedLimit){const portRadius=station.radius-158*.12/VIEW,svx=-Math.sin(station.angle)*station.omega*portRadius,svy=Math.cos(station.angle)*station.omega*portRadius,relativeSpeed=Math.hypot(ship.vx-svx,ship.vy-svy);if(relativeSpeed>mission().speedLimit/1000){state="speed";panel("speed");return}if(Math.abs(norm(ship.angle-station.angle))>mission().headingTolerance){state="alignment";panel("alignment");return}}
  targetIndex++;if(targetIndex>=mission().targets.length){state="won";panel("won")}else{state="checkpoint";panel("checkpoint")}}
-function update(dt){elapsed+=dt;const left=keys.has("ArrowLeft")||keys.has("KeyA"),right=keys.has("ArrowRight")||keys.has("KeyD"),up=keys.has("ArrowUp")||keys.has("KeyW"),brake=keys.has("ArrowDown")||keys.has("KeyS");if(left)ship.angle-=2.25*dt;if(right)ship.angle+=2.25*dt;thrusting=up&&fuel>0;
- // The launchpad supports the vehicle until the pilot commands ignition.
- // Do not integrate gravity into the ground while the vessel is still parked.
- if(ship.grounded&&!thrusting){station.angle+=station.omega*dt;station.x=Math.cos(station.angle)*station.radius;station.y=Math.sin(station.angle)*station.radius;hud();return}
- if(thrusting)ship.grounded=false;
- if(thrusting){ship.vx+=Math.cos(ship.angle)*THRUST*(1+(100-fuel)*.015)*dt;ship.vy+=Math.sin(ship.angle)*THRUST*(1+(100-fuel)*.015)*dt;fuel=Math.max(0,fuel-.28*dt);for(let i=0;i<2;i++)particles.push({x:ship.x-Math.cos(ship.angle)*8/VIEW+(Math.random()-.5)*2/VIEW,y:ship.y-Math.sin(ship.angle)*8/VIEW+(Math.random()-.5)*2/VIEW,vx:-Math.cos(ship.angle)*(.03+Math.random()*.03),vy:-Math.sin(ship.angle)*(.03+Math.random()*.03),life:.35+Math.random()*.3})}
- if(brake&&fuel>0){const speed=Math.hypot(ship.vx,ship.vy);if(speed>.00001){ship.vx-=ship.vx/speed*THRUST*.65*dt;ship.vy-=ship.vy/speed*THRUST*.65*dt;fuel=Math.max(0,fuel-.15*dt)}}
- const dx=planet.x-ship.x,dy=planet.y-ship.y,dist=Math.max(planet.r,Math.hypot(dx,dy)),acc=MU/(dist*dist);ship.vx+=dx/dist*acc*dt;ship.vy+=dy/dist*acc*dt;const altitude=Math.max(0,dist-planet.r),density=Math.exp(-altitude/8.5),speed=Math.hypot(ship.vx,ship.vy),drag=.00012*density*speed*speed;if(speed>0){ship.vx-=ship.vx/speed*drag*dt;ship.vy-=ship.vy/speed*drag*dt}ship.x+=ship.vx*dt;ship.y+=ship.vy*dt;station.angle+=station.omega*dt;station.x=Math.cos(station.angle)*station.radius;station.y=Math.sin(station.angle)*station.radius;cam.x+=(ship.x-cam.x)*Math.min(1,dt*2.8);cam.y+=(ship.y-cam.y)*Math.min(1,dt*2.8);
+function update(dt){
+ elapsed+=dt;
+ const left=keys.has("ArrowLeft")||keys.has("KeyA"),right=keys.has("ArrowRight")||keys.has("KeyD"),up=keys.has("ArrowUp")||keys.has("KeyW"),brake=keys.has("ArrowDown")||keys.has("KeyS");
+ if(left)ship.angle-=2.25*dt;
+ if(right)ship.angle+=2.25*dt;
+ thrusting=up&&fuel>0;
+
+ // Build the acceleration from real forces. Gravity remains active while parked.
+ const radius=Math.max(planet.r,Math.hypot(ship.x-planet.x,ship.y-planet.y));
+ const nx=(ship.x-planet.x)/radius,ny=(ship.y-planet.y)/radius;
+ let ax=0,ay=0;
+ if(thrusting){
+  const engineAccel=THRUST*(1+(100-fuel)*.015);
+  ax+=Math.cos(ship.angle)*engineAccel;
+  ay+=Math.sin(ship.angle)*engineAccel;
+  fuel=Math.max(0,fuel-.28*dt);
+  for(let i=0;i<2;i++)particles.push({x:ship.x-Math.cos(ship.angle)*8/VIEW+(Math.random()-.5)*2/VIEW,y:ship.y-Math.sin(ship.angle)*8/VIEW+(Math.random()-.5)*2/VIEW,vx:-Math.cos(ship.angle)*(.03+Math.random()*.03),vy:-Math.sin(ship.angle)*(.03+Math.random()*.03),life:.35+Math.random()*.3});
+ }
+ if(brake&&fuel>0){
+  const speed=Math.hypot(ship.vx,ship.vy);
+  if(speed>.00001){ship.vx-=ship.vx/speed*THRUST*.65*dt;ship.vy-=ship.vy/speed*THRUST*.65*dt;fuel=Math.max(0,fuel-.15*dt)}
+ }
+ const gravity=MU/(radius*radius);
+ ax-=nx*gravity;ay-=ny*gravity;
+ const altitude=Math.max(0,radius-planet.r),density=Math.exp(-altitude/8.5),speed=Math.hypot(ship.vx,ship.vy),drag=.00012*density*speed*speed;
+ if(speed>0){ax-=ship.vx/speed*drag;ay-=ship.vy/speed*drag}
+
+ // A contact constraint supplies the normal force: it cancels only the
+ // inward component of acceleration while the vessel is resting on Earth.
+ // If thrust makes the net radial acceleration outward, the constraint
+ // releases and the vehicle lifts off under the same gravity field.
+ const radialAcceleration=ax*nx+ay*ny;
+ ship.vx+=ax*dt;ship.vy+=ay*dt;
+ if(ship.grounded&&radialAcceleration<=0){
+  const radialVelocity=ship.vx*nx+ship.vy*ny;
+  ship.vx-=radialVelocity*nx;ship.vy-=radialVelocity*ny;
+  ship.x+=ship.vx*dt;ship.y+=ship.vy*dt;
+  const nextRadius=Math.max(.000001,Math.hypot(ship.x-planet.x,ship.y-planet.y));
+  const nextNx=(ship.x-planet.x)/nextRadius,nextNy=(ship.y-planet.y)/nextRadius;
+  const surfaceRadius=planet.r+ship.r;
+  ship.x=planet.x+nextNx*surfaceRadius;ship.y=planet.y+nextNy*surfaceRadius;
+  const residualRadialVelocity=ship.vx*nextNx+ship.vy*nextNy;
+  ship.vx-=residualRadialVelocity*nextNx;ship.vy-=residualRadialVelocity*nextNy;
+ }else{
+  if(ship.grounded)ship.grounded=false;
+  ship.x+=ship.vx*dt;ship.y+=ship.vy*dt;
+ }
+ station.angle+=station.omega*dt;station.x=Math.cos(station.angle)*station.radius;station.y=Math.sin(station.angle)*station.radius;
+ cam.x+=(ship.x-cam.x)*Math.min(1,dt*2.8);cam.y+=(ship.y-cam.y)*Math.min(1,dt*2.8);
  particles=particles.filter(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;return p.life>0});
- if(Math.hypot(ship.x,ship.y)<planet.r+ship.r){state="crashed";panel("crashed")}else if(fuel<=0&&Math.hypot(ship.vx,ship.vy)<1.2){state="empty";panel("empty")}
- if(missionIndex===0&&state==="playing"){const rr=Math.hypot(ship.x,ship.y),vv=ship.vx*ship.vx+ship.vy*ship.vy,energy=vv/2-MU/rr,hh=ship.x*ship.vy-ship.y*ship.vx;if(energy<0){const aa=-MU/(2*energy),ee=Math.sqrt(Math.max(0,1+2*energy*hh*hh/(MU*MU))),peri=aa*(1-ee),apo=aa*(1+ee);if(peri>planet.r+100&&apo>planet.r+100&&apo<planet.r+2500)finishTarget()}}else{const t=target();if(t&&Math.hypot(ship.x-t.x,ship.y-t.y)<(mission().speedLimit?5:90))finishTarget()}hud()}
+ if(!ship.grounded&&Math.hypot(ship.x-planet.x,ship.y-planet.y)<planet.r+ship.r){state="crashed";panel("crashed")}else if(fuel<=0&&Math.hypot(ship.vx,ship.vy)<1.2){state="empty";panel("empty")}
+ if(missionIndex===0&&state==="playing"){const rr=Math.hypot(ship.x,ship.y),vv=ship.vx*ship.vx+ship.vy*ship.vy,energy=vv/2-MU/rr,hh=ship.x*ship.vy-ship.y*ship.vx;if(energy<0){const aa=-MU/(2*energy),ee=Math.sqrt(Math.max(0,1+2*energy*hh*hh/(MU*MU))),peri=aa*(1-ee),apo=aa*(1+ee);if(peri>planet.r+100&&apo>planet.r+100&&apo<planet.r+2500)finishTarget()}}else{const t=target();if(t&&Math.hypot(ship.x-t.x,ship.y-t.y)<(mission().speedLimit?5:90))finishTarget()}
+ hud()
+}
 function drawPlanet(){const p=screen(planet.x,planet.y),pr=planet.r*VIEW;if(p.x<-pr-200||p.x>W+pr+200||p.y<-pr-200||p.y>H+pr+200)return;const g=ctx.createRadialGradient(p.x-75,p.y-85,15,p.x,p.y,pr*1.4);g.addColorStop(0,"#8ecbd2");g.addColorStop(.32,"#386b9a");g.addColorStop(.7,"#1a315d");g.addColorStop(1,"#070e24");ctx.save();ctx.shadowColor="#4f9bd855";ctx.shadowBlur=55;ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,pr,0,Math.PI*2);ctx.fill();ctx.restore();ctx.save();ctx.beginPath();ctx.arc(p.x,p.y,pr,0,Math.PI*2);ctx.clip();ctx.globalAlpha=.18;for(let i=0;i<9;i++){ctx.fillStyle=i%2?"#a9d5d0":"#12294b";ctx.beginPath();ctx.ellipse(p.x-130+i*40,p.y-80+i*28,50+i*8,15+i*3,-.5,0,6.28);ctx.fill()}ctx.restore();ctx.strokeStyle="#6bbcff66";ctx.lineWidth=7;ctx.beginPath();ctx.arc(p.x,p.y,pr+2,0,Math.PI*2);ctx.stroke();ctx.strokeStyle="#8bc7e655";ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(p.x,p.y,pr+18,pr*.38,-.3,0,Math.PI*2);ctx.stroke();ctx.strokeStyle="#b5e7ee22";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(p.x,p.y,pr+25,pr*.43,-.3,0,Math.PI*2);ctx.stroke()}
 function drawStation(){const p=screen(station.x,station.y);if(p.x<-600||p.x>W+600||p.y<-400||p.y>H+400)return;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(station.angle);ctx.scale(.12,.12);ctx.shadowColor="#7bd7ed66";ctx.shadowBlur=20;
  // solar wings and panel cells
