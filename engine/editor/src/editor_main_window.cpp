@@ -43,6 +43,7 @@
 #include <QStatusBar>
 #include <QStringList>
 #include <QToolBar>
+#include <QToolButton>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
 #include <QVBoxLayout>
@@ -56,6 +57,15 @@ EditorMainWindow::EditorMainWindow(QWidget* parent)
     : QMainWindow(parent), m_document(std::make_unique<SceneDocument>())
 {
     setObjectName("VeyraEditorMainWindow");
+    setDockOptions(QMainWindow::AnimatedDocks |
+                   QMainWindow::AllowNestedDocks |
+                   QMainWindow::AllowTabbedDocks);
+    // Give top/bottom docks the corners so horizontal panels can span the
+    // workspace instead of being squeezed between the side-dock corners.
+    setCorner(Qt::TopLeftCorner, Qt::TopDockWidgetArea);
+    setCorner(Qt::TopRightCorner, Qt::TopDockWidgetArea);
+    setCorner(Qt::BottomLeftCorner, Qt::BottomDockWidgetArea);
+    setCorner(Qt::BottomRightCorner, Qt::BottomDockWidgetArea);
     resize(1440, 900);
     setMinimumSize(1000, 650);
     m_sceneViewport = new SceneViewport(m_document.get(), this);
@@ -99,9 +109,11 @@ void EditorMainWindow::closeEvent(QCloseEvent* event)
         return;
     }
     stopRuntime();
+    // Do not persist a temporary maximized floating panel as the workspace.
+    restoreMaximizedDock();
     QSettings settings;
     settings.setValue(QStringLiteral("editor/windowGeometry"), saveGeometry());
-    settings.setValue(QStringLiteral("editor/windowState"), saveState(1));
+    settings.setValue(QStringLiteral("editor/windowState"), saveState(2));
     event->accept();
 }
 
@@ -197,6 +209,7 @@ QDockWidget* EditorMainWindow::createInformationDock(
     layout->addWidget(explanation);
     layout->addStretch(1);
     dock->setWidget(content);
+    installDockTitleBar(dock);
     return dock;
 }
 
@@ -209,6 +222,190 @@ void EditorMainWindow::configureDockWidget(QDockWidget* dock)
     dock->setFeatures(QDockWidget::DockWidgetClosable |
                       QDockWidget::DockWidgetMovable |
                       QDockWidget::DockWidgetFloatable);
+}
+
+void EditorMainWindow::installDockTitleBar(QDockWidget* dock)
+{
+    if (dock == nullptr)
+        return;
+
+    auto* titleBar = new QWidget(dock);
+    titleBar->setObjectName(dock->objectName() + QStringLiteral("TitleBar"));
+    titleBar->setMinimumHeight(28);
+    auto* titleLayout = new QHBoxLayout(titleBar);
+    titleLayout->setContentsMargins(7, 2, 4, 2);
+    titleLayout->setSpacing(3);
+
+    auto* title = new QLabel(dock->windowTitle(), titleBar);
+    title->setAttribute(Qt::WA_TransparentForMouseEvents);
+    title->setStyleSheet(QStringLiteral("font-weight: 600;"));
+    titleLayout->addWidget(title, 1);
+
+    const auto makeButton = [titleBar, titleLayout, dock](
+        const QString& suffix, const QString& text, const QString& tooltip)
+    {
+        auto* button = new QToolButton(titleBar);
+        button->setObjectName(dock->objectName() + suffix);
+        button->setText(text);
+        button->setToolTip(tooltip);
+        button->setAccessibleName(tooltip);
+        button->setAutoRaise(true);
+        button->setFocusPolicy(Qt::NoFocus);
+        button->setFixedSize(27, 23);
+        titleLayout->addWidget(button);
+        return button;
+    };
+
+    auto* placementButton = makeButton(
+        QStringLiteral("DockLocationButton"), QStringLiteral("Dock ▾"),
+        QStringLiteral("Choose panel docking location"));
+    placementButton->setPopupMode(QToolButton::InstantPopup);
+    auto* placementMenu = new QMenu(placementButton);
+    placementMenu->setObjectName(dock->objectName() + QStringLiteral("DockLocationMenu"));
+
+    const auto addDockAreaAction = [this, dock, placementMenu](
+        const QString& label, const QString& suffix, Qt::DockWidgetArea area)
+    {
+        QAction* action = placementMenu->addAction(label);
+        action->setObjectName(QStringLiteral("DockPanel_%1_%2")
+            .arg(dock->objectName(), suffix));
+        connect(action, &QAction::triggered, this, [this, dock, area]()
+        {
+            moveDockToArea(dock, area);
+        });
+    };
+    addDockAreaAction(QStringLiteral("Dock Left"), QStringLiteral("Left"),
+                      Qt::LeftDockWidgetArea);
+    addDockAreaAction(QStringLiteral("Dock Right"), QStringLiteral("Right"),
+                      Qt::RightDockWidgetArea);
+    addDockAreaAction(QStringLiteral("Dock Top"), QStringLiteral("Top"),
+                      Qt::TopDockWidgetArea);
+    addDockAreaAction(QStringLiteral("Dock Bottom"), QStringLiteral("Bottom"),
+                      Qt::BottomDockWidgetArea);
+    placementMenu->addSeparator();
+    QAction* floatAction = placementMenu->addAction(QStringLiteral("Float Panel"));
+    floatAction->setObjectName(QStringLiteral("DockPanel_%1_Float")
+        .arg(dock->objectName()));
+    connect(floatAction, &QAction::triggered, this, [this, dock]()
+    {
+        if (m_maximizedDock == dock)
+            restoreMaximizedDock();
+        dock->setFloating(true);
+        dock->show();
+        dock->raise();
+    });
+    placementButton->setMenu(placementMenu);
+
+    auto* collapseButton = makeButton(
+        QStringLiteral("CollapseButton"), QStringLiteral("−"),
+        QStringLiteral("Minimize panel content"));
+    connect(collapseButton, &QToolButton::clicked, this, [dock, collapseButton]()
+    {
+        const bool collapsed = dock->property("veyraCollapsed").toBool();
+        dock->setProperty("veyraCollapsed", !collapsed);
+        if (dock->widget() != nullptr)
+            dock->widget()->setVisible(collapsed);
+        collapseButton->setText(collapsed ? QStringLiteral("−") : QStringLiteral("+"));
+        collapseButton->setToolTip(collapsed
+            ? QStringLiteral("Minimize panel content")
+            : QStringLiteral("Restore panel content"));
+        collapseButton->setAccessibleName(collapseButton->toolTip());
+    });
+
+    auto* maximizeButton = makeButton(
+        QStringLiteral("MaximizeButton"), QStringLiteral("□"),
+        QStringLiteral("Maximize panel"));
+    connect(maximizeButton, &QToolButton::clicked, this, [this, dock]()
+    {
+        if (m_maximizedDock == dock)
+            restoreMaximizedDock();
+        else
+            maximizeDock(dock);
+    });
+
+    auto* closeButton = makeButton(
+        QStringLiteral("CloseButton"), QStringLiteral("×"),
+        QStringLiteral("Close panel"));
+    connect(closeButton, &QToolButton::clicked, this, [this, dock]()
+    {
+        if (m_maximizedDock == dock)
+            restoreMaximizedDock();
+        dock->close();
+    });
+
+    dock->setTitleBarWidget(titleBar);
+}
+
+void EditorMainWindow::moveDockToArea(QDockWidget* dock, Qt::DockWidgetArea area)
+{
+    if (dock == nullptr)
+        return;
+    if (m_maximizedDock == dock)
+        restoreMaximizedDock();
+
+    dock->setFloating(false);
+    addDockWidget(area, dock);
+    dock->show();
+    dock->raise();
+    if (dock == m_inspectorDock)
+        updateInspectorLayout();
+}
+
+void EditorMainWindow::maximizeDock(QDockWidget* dock)
+{
+    if (dock == nullptr)
+        return;
+    if (m_maximizedDock != nullptr)
+        restoreMaximizedDock();
+
+    m_maximizedDock = dock;
+    m_maximizedWasFloating = dock->isFloating();
+    m_maximizedOriginalArea = m_maximizedWasFloating
+        ? Qt::NoDockWidgetArea : dockWidgetArea(dock);
+    m_maximizedOriginalGeometry = dock->geometry();
+
+    dock->setFloating(true);
+    dock->showMaximized();
+
+    if (auto* button = dock->findChild<QToolButton*>(
+            dock->objectName() + QStringLiteral("MaximizeButton")))
+    {
+        button->setText(QStringLiteral("↙"));
+        button->setToolTip(QStringLiteral("Restore panel to its previous size and dock"));
+        button->setAccessibleName(button->toolTip());
+    }
+}
+
+void EditorMainWindow::restoreMaximizedDock()
+{
+    if (m_maximizedDock == nullptr)
+        return;
+
+    QDockWidget* dock = m_maximizedDock;
+    m_maximizedDock = nullptr;
+    dock->showNormal();
+
+    if (m_maximizedWasFloating)
+    {
+        dock->setFloating(true);
+        dock->setGeometry(m_maximizedOriginalGeometry);
+    }
+    else
+    {
+        dock->setFloating(false);
+        addDockWidget(m_maximizedOriginalArea, dock);
+    }
+    dock->show();
+
+    if (auto* button = dock->findChild<QToolButton*>(
+            dock->objectName() + QStringLiteral("MaximizeButton")))
+    {
+        button->setText(QStringLiteral("□"));
+        button->setToolTip(QStringLiteral("Maximize panel"));
+        button->setAccessibleName(button->toolTip());
+    }
+    if (dock == m_inspectorDock)
+        updateInspectorLayout();
 }
 
 void EditorMainWindow::updateInspectorLayout()
@@ -243,6 +440,7 @@ void EditorMainWindow::createDockPanels()
     m_hierarchy->setEditTriggers(QAbstractItemView::EditKeyPressed |
                                  QAbstractItemView::SelectedClicked);
     m_hierarchyDock->setWidget(m_hierarchy);
+    installDockTitleBar(m_hierarchyDock);
     addDockWidget(Qt::LeftDockWidgetArea, m_hierarchyDock);
 
     connect(m_hierarchy, &QTreeWidget::currentItemChanged, this,
@@ -272,6 +470,7 @@ void EditorMainWindow::createDockPanels()
     m_inspectorDock = new QDockWidget("Inspector", this);
     m_inspectorDock->setObjectName("InspectorDock");
     auto* inspector = new QWidget(m_inspectorDock);
+    inspector->setMinimumSize(190, 70);
     m_inspectorForm = new QBoxLayout(QBoxLayout::LeftToRight, inspector);
     m_inspectorForm->setObjectName("InspectorTransformLayout");
     m_inspectorForm->setContentsMargins(8, 5, 8, 5);
@@ -344,8 +543,7 @@ void EditorMainWindow::createDockPanels()
     m_inspectorForm->addWidget(inspectorTip, 1);
     m_inspectorDock->setWidget(inspector);
     configureDockWidget(m_inspectorDock);
-    m_inspectorDock->setMinimumHeight(70);
-    m_inspectorDock->setMinimumWidth(190);
+    installDockTitleBar(m_inspectorDock);
     connect(m_inspectorDock, &QDockWidget::dockLocationChanged, this,
             [this](Qt::DockWidgetArea) { updateInspectorLayout(); });
     connect(m_inspectorDock, &QDockWidget::topLevelChanged, this,
@@ -362,6 +560,7 @@ void EditorMainWindow::createDockPanels()
     m_outputLog->setMaximumBlockCount(2000);
     m_outputLog->setPlaceholderText("Runtime and build output will appear here.");
     m_outputDock->setWidget(m_outputLog);
+    installDockTitleBar(m_outputDock);
     addDockWidget(Qt::BottomDockWidgetArea, m_assetBrowserDock);
     addDockWidget(Qt::BottomDockWidgetArea, m_outputDock);
     tabifyDockWidget(m_assetBrowserDock, m_outputDock);
@@ -383,6 +582,7 @@ void EditorMainWindow::createDockPanels()
     recentLayout->addWidget(m_removeRecentUploadButton);
     m_recentUploadsDock->setWidget(recentContent);
     configureDockWidget(m_recentUploadsDock);
+    installDockTitleBar(m_recentUploadsDock);
     addDockWidget(Qt::BottomDockWidgetArea, m_recentUploadsDock);
     tabifyDockWidget(m_assetBrowserDock, m_recentUploadsDock);
     connect(m_removeRecentUploadButton, &QPushButton::clicked,
@@ -836,7 +1036,7 @@ void EditorMainWindow::restoreWindowLayout()
     const QByteArray geometry = settings.value(QStringLiteral("editor/windowGeometry")).toByteArray();
     const QByteArray state = settings.value(QStringLiteral("editor/windowState")).toByteArray();
     const bool geometryRestored = geometry.isEmpty() || restoreGeometry(geometry);
-    const bool stateRestored = state.isEmpty() || restoreState(state, 1);
+    const bool stateRestored = state.isEmpty() || restoreState(state, 2);
 
     if (!geometryRestored)
         resize(1440, 900);
@@ -849,6 +1049,7 @@ void EditorMainWindow::restoreWindowLayout()
 
 void EditorMainWindow::resetWindowLayout()
 {
+    restoreMaximizedDock();
     QSettings settings;
     settings.remove(QStringLiteral("editor/windowGeometry"));
     settings.remove(QStringLiteral("editor/windowState"));
