@@ -12,6 +12,7 @@
 #include <QMenuBar>
 #include <QSettings>
 #include <QTemporaryDir>
+#include <QToolButton>
 #include <QtTest>
 
 #include <array>
@@ -41,6 +42,13 @@ QAction* findToggle(Veyra::EditorMainWindow& window, const char* objectName)
 {
     return window.findChild<QAction*>(QString::fromLatin1(objectName));
 }
+
+QToolButton* findDockButton(Veyra::EditorMainWindow& window,
+                            const char* dockObjectName, const char* suffix)
+{
+    return window.findChild<QToolButton*>(
+        QString::fromLatin1(dockObjectName) + QString::fromLatin1(suffix));
+}
 }
 
 class DockPanelTests final : public QObject
@@ -52,6 +60,8 @@ private slots:
     void init();
     void allPanelsHaveConsistentDockControlsAndMenuActions();
     void everyPanelCanFloatAndRedock();
+    void everyPanelHasWorkingMinimizeMaximizeRestoreAndCloseControls();
+    void everyPanelCanBePlacedInAllFourDockAreas();
     void inspectorContentsAdaptToDockAreaAndFloatingState();
     void savedPanelVisibilityAndDockAreaRestoreAfterRestart();
     void resetLayoutRestoresAllPanelsToDefaultAreas();
@@ -143,6 +153,90 @@ void DockPanelTests::everyPanelCanFloatAndRedock()
         QCoreApplication::processEvents();
         QVERIFY(!dock->isFloating());
         QCOMPARE(window.dockWidgetArea(dock), Qt::TopDockWidgetArea);
+    }
+}
+
+void DockPanelTests::everyPanelHasWorkingMinimizeMaximizeRestoreAndCloseControls()
+{
+    Veyra::EditorMainWindow window;
+    window.show();
+    QCoreApplication::processEvents();
+
+    for (const PanelCase& panel : kPanels)
+    {
+        QDockWidget* dock = findDock(window, panel.dockObjectName);
+        QVERIFY2(dock != nullptr, panel.dockObjectName);
+        QVERIFY(dock->titleBarWidget() != nullptr);
+
+        QWidget* content = dock->widget();
+        QVERIFY(content != nullptr);
+        auto* minimize = findDockButton(window, panel.dockObjectName, "CollapseButton");
+        auto* maximize = findDockButton(window, panel.dockObjectName, "MaximizeButton");
+        auto* close = findDockButton(window, panel.dockObjectName, "CloseButton");
+        QVERIFY(minimize != nullptr);
+        QVERIFY(maximize != nullptr);
+        QVERIFY(close != nullptr);
+
+        minimize->click();
+        QCoreApplication::processEvents();
+        QVERIFY(content->isHidden());
+        QCOMPARE(minimize->text(), QStringLiteral("+"));
+        minimize->click();
+        QCoreApplication::processEvents();
+        QVERIFY(!content->isHidden());
+        QCOMPARE(minimize->text(), QStringLiteral("−"));
+
+        const Qt::DockWidgetArea originalArea = window.dockWidgetArea(dock);
+        maximize->click();
+        QCoreApplication::processEvents();
+        QVERIFY(dock->isFloating());
+        QCOMPARE(maximize->text(), QStringLiteral("↙"));
+        maximize->click();
+        QCoreApplication::processEvents();
+        QVERIFY(!dock->isFloating());
+        QCOMPARE(window.dockWidgetArea(dock), originalArea);
+        QCOMPARE(maximize->text(), QStringLiteral("□"));
+
+        close->click();
+        QCoreApplication::processEvents();
+        QVERIFY(!dock->isVisible());
+        QAction* toggle = findToggle(window, panel.toggleActionName);
+        QVERIFY(toggle != nullptr);
+        toggle->trigger();
+        QCoreApplication::processEvents();
+        QVERIFY(dock->isVisible());
+    }
+}
+
+void DockPanelTests::everyPanelCanBePlacedInAllFourDockAreas()
+{
+    Veyra::EditorMainWindow window;
+    window.show();
+    QCoreApplication::processEvents();
+
+    const std::array<std::pair<const char*, Qt::DockWidgetArea>, 4> areas = {{
+        {"Left", Qt::LeftDockWidgetArea},
+        {"Right", Qt::RightDockWidgetArea},
+        {"Top", Qt::TopDockWidgetArea},
+        {"Bottom", Qt::BottomDockWidgetArea}
+    }};
+
+    for (const PanelCase& panel : kPanels)
+    {
+        QDockWidget* dock = findDock(window, panel.dockObjectName);
+        QVERIFY2(dock != nullptr, panel.dockObjectName);
+        for (const auto& area : areas)
+        {
+            const QString actionName = QStringLiteral("DockPanel_%1_%2")
+                .arg(QString::fromLatin1(panel.dockObjectName),
+                     QString::fromLatin1(area.first));
+            QAction* action = window.findChild<QAction*>(actionName);
+            QVERIFY2(action != nullptr, qPrintable(actionName));
+            action->trigger();
+            QCoreApplication::processEvents();
+            QVERIFY(!dock->isFloating());
+            QCOMPARE(window.dockWidgetArea(dock), area.second);
+        }
     }
 }
 
