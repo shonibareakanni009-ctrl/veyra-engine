@@ -17,6 +17,41 @@ function reset(){ship={x:0,y:-(planet.r+.04),vx:.4651,vy:0,angle:-Math.PI/2,r:.0
 function surfacePoint(x,y){const radius=Math.max(.000001,Math.hypot(x-planet.x,y-planet.y)),angle=Math.atan2(y-planet.y,x-planet.x);return{x:planet.r*norm(angle+Math.PI/2),alt:radius-planet.r}}
 function surfaceBlend(){if(missionIndex!==0||!ship)return 0;const altitude=Math.max(0,Math.hypot(ship.x-planet.x,ship.y-planet.y)-planet.r),t=Math.max(0,Math.min(1,(altitude-65)/90));return 1-t*t*(3-2*t)}
 function screen(x,y){if(missionIndex===0&&cam){const blend=surfaceBlend(),point=surfacePoint(x,y),camera=surfacePoint(cam.x,cam.y),surfaceX=W/2+(point.x-camera.x)*SURFACE_VIEW,surfaceY=H*.68-(point.alt-camera.alt)*SURFACE_VIEW,spaceX=W/2+(x-cam.x)*VIEW,spaceY=H/2+(y-cam.y)*VIEW;return{x:surfaceX*blend+spaceX*(1-blend),y:surfaceY*blend+spaceY*(1-blend)}}return{x:W/2+(x-cam.x)*VIEW,y:H/2+(y-cam.y)*VIEW}}
+let activePartCategory="all";
+function setHubPage(name){
+ document.querySelectorAll(".hub-page").forEach(page=>page.classList.toggle("active",page.id==="page-"+name));
+ if(name==="workshop")renderParts();
+}
+function escapeText(value){
+ return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+function renderParts(){
+ const host=$("parts-grid");if(!host)return;
+ const query=($("part-search")?.value||"").trim().toLowerCase();
+ const parts=window.VEYRA_SFS_PARTS||[];
+ const filtered=parts.filter(part=>(activePartCategory==="all"||part.category===activePartCategory)&&(!query||[part.name,part.role,part.propellant,part.note,part.availability].join(" ").toLowerCase().includes(query)));
+ host.innerHTML=filtered.length?filtered.map(part=>`<article class="part-card">
+  <div class="part-topline"><span class="part-category">${escapeText(part.category.toUpperCase())}</span><span class="part-pack">${escapeText(part.availability)}</span></div>
+  <h3>${escapeText(part.name)}</h3><p>${escapeText(part.role)} · ${escapeText(part.note)}</p>
+  <div class="part-data">
+   <div><small>MASS</small><b>${escapeText(part.mass)}</b></div>
+   <div><small>THRUST</small><b>${escapeText(part.thrust)}</b></div>
+   <div><small>SPECIFIC IMPULSE</small><b>${escapeText(part.isp)}</b></div>
+   <div><small>PROPELLANT / CAPACITY</small><b>${escapeText(part.propellant)}</b></div>
+  </div></article>`).join(""):`<div class="part-empty">No parts match this search.</div>`;
+}
+function chooseMission(index){
+ missionIndex=Math.max(0,Math.min(missions.length-1,Number(index)||0));targetIndex=0;
+ document.querySelectorAll(".assignment").forEach(item=>{const active=Number(item.dataset.mission)===missionIndex;item.classList.toggle("active",active);const flag=item.querySelector("i");if(flag)flag.textContent=active?"SELECTED":"SELECT"});
+ $("center-mission").textContent=mission().name.toUpperCase();$("mission-select").value=String(missionIndex);
+ hud();
+}
+function openFlightDeck(){
+ reset();document.body.classList.add("flight-active");$("hub-screen").classList.add("hidden");$("overlay").classList.remove("hidden");
+}
+function returnToSpaceCenter(){
+ cancelAnimationFrame(raf);keys.clear();thrusting=false;state="ready";document.body.classList.remove("flight-active");$("overlay").classList.add("hidden");$("hub-screen").classList.remove("hidden");setHubPage("center");draw();
+}
 function hud(){if(!ship)return;$("fuel").textContent=Math.round(fuel)+"%";$("fuel-meter").style.width=fuel+"%";$("speed").textContent=(Math.hypot(ship.vx,ship.vy)*1000).toFixed(0)+" m/s";$("altitude").textContent=Math.round(Math.max(0,Math.hypot(ship.x-planet.x,ship.y-planet.y)-planet.r))+" km";$("target-progress").textContent="TARGET "+String(Math.min(targetIndex+1,mission().targets.length)).padStart(2,"0")+" / "+String(mission().targets.length).padStart(2,"0");$("target-name").textContent=target()?.label||"ALL TARGETS CLEARED";$("heading").textContent=String(Math.round((ship.angle*180/Math.PI+360)%360)).padStart(3,"0")+"°";$("thrust-state").textContent=thrusting?"ACTIVE":keys.has("ArrowDown")||keys.has("KeyS")?"RETRO":"IDLE";$("range").textContent=target()?Math.round(Math.hypot(ship.x-target().x,ship.y-target().y))+" km":"—";$("elapsed").textContent=String(Math.floor(elapsed/60)).padStart(2,"0")+":"+String(Math.floor(elapsed%60)).padStart(2,"0");$("mission-tag").textContent="MISSION "+String(missionIndex+1).padStart(2,"0")+" · "+mission().tag;$("mission-name").textContent=mission().name.toUpperCase();$("mission-hint").textContent=mission().hint}
 function panel(kind){$("overlay").classList.remove("hidden");const m=mission();const copy={ready:["MISSION "+String(missionIndex+1).padStart(2,"0")+" · "+m.tag,"Beyond the<br><em>launch window.</em>",m.brief,"AUTHORIZE LAUNCH"],paused:["FLIGHT CONTROL · HOLD","Flight<br><em>paused.</em>","Your vessel is holding its current trajectory. Resume when ready.","RESUME FLIGHT"],checkpoint:["NAVIGATION · WAYPOINT SECURED","Beacon<br><em>acquired.</em>","Waypoint secured. Recalculate your heading and continue to the next navigation marker.","CONTINUE FLIGHT"],won:["MISSION COMPLETE · FLIGHT LOG SAVED","Mission<br><em>accomplished.</em>","You completed "+m.name+". Flight telemetry has been recorded for this sortie.",missionIndex===missions.length-1?"RETURN TO FLIGHT DECK":"NEXT ASSIGNMENT"],crashed:["FLIGHT TERMINATED · IMPACT","Hull<br><em>integrity lost.</em>","Your vessel entered the planet's collision envelope. Review the approach and try again.","RETRY MISSION"],empty:["FLIGHT TERMINATED · PROPELLANT","Propellant<br><em>depleted.</em>","The main engine can no longer produce thrust. Use shorter burns and coast for longer.","RETRY MISSION"],reserve:["MISSION REQUIREMENT NOT MET","Reserve<br><em>breached.</em>","Beacon reached, but propellant fell below the required "+m.fuelReserve+"% reserve. Try a more efficient transfer.","RETRY MISSION"],speed:["DOCKING ABORTED · EXCESS VELOCITY","Approach<br><em>too fast.</em>","The docking collar requires a relative speed below 35 m/s. Brake earlier and stabilize before final approach.","RETRY MISSION"],alignment:["DOCKING ABORTED · MISALIGNMENT","Port<br><em>not aligned.</em>","Your approach heading does not match the station's docking axis. Rotate into alignment before contact.","RETRY MISSION"]}[kind];$("panel-label").textContent=copy[0];$("panel-title").innerHTML=copy[1];$("panel-message").textContent=copy[2];$("start").innerHTML=copy[3]+" <span>→</span>";$("mission-select").value=String(missionIndex);$("director").textContent=kind==="ready"?"Awaiting launch authorization.":kind==="paused"?"Flight computer on hold.":kind==="checkpoint"?"Waypoint confirmed. Update course.":kind==="won"?"Sortie complete.":kind==="crashed"?"Collision detected.":kind==="empty"?"Main engine offline.":kind==="reserve"?"Propellant reserve below mission threshold.":kind==="speed"?"Relative velocity exceeds docking limit.":"Docking approach vector outside tolerance.";$("flight-state").textContent=kind==="ready"?"SYSTEMS STANDBY":kind==="paused"?"FLIGHT PAUSED":kind==="won"?"MISSION COMPLETE":"FLIGHT SYSTEMS ACTIVE"}
 function launch(){try{if(state==="playing")return;if(state==="paused"||state==="checkpoint"){state="playing";$("overlay").classList.add("hidden")}else{if(state==="won"&&missionIndex<missions.length-1)missionIndex++;reset();state="playing";$("overlay").classList.add("hidden")}last=performance.now();$("flight-state").textContent="FLIGHT SYSTEMS ACTIVE";$("director").textContent="Launch authorized. Hold W or ↑ to ignite the engines.";cancelAnimationFrame(raf);draw();raf=requestAnimationFrame(loop)}catch(error){state="ready";$("overlay").classList.remove("hidden");$("director").textContent="Launch sequence error: "+error.message;console.error("Veyra launch sequence failed",error)}}
@@ -139,5 +174,18 @@ function draw(){if(!ctx||!ship)return;ctx.clearRect(0,0,W,H);const surface=surfa
 function loop(now){if(state!=="playing")return;const dt=Math.min((now-last)/1000,.035);last=now;update(dt);draw();if(state==="playing")raf=requestAnimationFrame(loop)}
 async function toggleCanvasFullscreen(){try{if(document.fullscreenElement===canvas)await document.exitFullscreen();else if(canvas.requestFullscreen)await canvas.requestFullscreen({navigationUI:"hide"})}catch(err){$("director").textContent="Canvas fullscreen is unavailable in this browser."}}$("canvas-fullscreen").addEventListener("click",toggleCanvasFullscreen);document.addEventListener("fullscreenchange",resize);window.addEventListener("keydown",e=>{if(e.code==="F11"){e.preventDefault();toggleCanvasFullscreen();return}if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space"].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==="KeyP"||e.code==="Escape")pause()});window.addEventListener("keyup",e=>keys.delete(e.code));window.addEventListener("blur",()=>keys.clear());window.addEventListener("resize",resize);
 document.querySelectorAll("[data-key]").forEach(btn=>{const code={left:"ArrowLeft",right:"ArrowRight",thrust:"ArrowUp",brake:"ArrowDown"}[btn.dataset.key];btn.addEventListener("pointerdown",e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);keys.add(code)});const up=e=>{e.preventDefault();keys.delete(code)};btn.addEventListener("pointerup",up);btn.addEventListener("pointercancel",up);btn.addEventListener("lostpointercapture",()=>keys.delete(code))});
-$("mission-select").addEventListener("change",e=>{missionIndex=Number(e.target.value);reset()});document.addEventListener("click",e=>{const button=e.target.closest("#start");if(!button)return;e.preventDefault();launch()},true);$("pause").addEventListener("click",pause);resize();reset();
+$("mission-select").addEventListener("change",e=>{missionIndex=Number(e.target.value);reset()});
+document.addEventListener("click",e=>{
+ const nav=e.target.closest("[data-hub-page]");if(nav){e.preventDefault();setHubPage(nav.dataset.hubPage);return}
+ const category=e.target.closest("[data-part-category]");if(category){activePartCategory=category.dataset.partCategory;document.querySelectorAll("[data-part-category]").forEach(b=>b.classList.toggle("active",b===category));renderParts();return}
+ const assignment=e.target.closest("[data-mission]");if(assignment){chooseMission(assignment.dataset.mission);return}
+ const launchButton=e.target.closest("#start");if(launchButton){e.preventDefault();launch()}
+},true);
+$("part-search").addEventListener("input",renderParts);
+$("enter-space-center").addEventListener("click",()=>setHubPage("center"));
+$("hub-launch").addEventListener("click",openFlightDeck);
+$("return-hub").addEventListener("click",returnToSpaceCenter);
+$("hub-exit").addEventListener("click",()=>{window.location.href="/"});
+$("pause").addEventListener("click",pause);
+resize();reset();$("overlay").classList.add("hidden");$("hub-screen").classList.remove("hidden");document.body.classList.remove("flight-active");setHubPage("title");
 })();
