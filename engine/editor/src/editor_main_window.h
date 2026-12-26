@@ -8,6 +8,7 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QRect>
 #include <memory>
 #include <array>
 
@@ -69,6 +70,10 @@ private:
                                        const QString& objectName,
                                        const QString& description);
     void configureDockWidget(QDockWidget* dock);
+    void installDockTitleBar(QDockWidget* dock);
+    void moveDockToArea(QDockWidget* dock, Qt::DockWidgetArea area);
+    void maximizeDock(QDockWidget* dock);
+    void restoreMaximizedDock();
     void updateInspectorLayout();
 
     std::unique_ptr<SceneDocument> m_document;
@@ -92,5 +97,9 @@ private:
     QPlainTextEdit* m_outputLog = nullptr;
     QPushButton* m_colorButton = nullptr;
     QDockWidget* m_outputDock = nullptr;
+    QDockWidget* m_maximizedDock = nullptr;
+    Qt::DockWidgetArea m_maximizedOriginalArea = Qt::NoDockWidgetArea;
+    QRect m_maximizedOriginalGeometry;
+    bool m_maximizedWasFloating = false;
 };
 } // namespace Veyra
