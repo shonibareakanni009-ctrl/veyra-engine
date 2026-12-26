@@ -2,25 +2,142 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#050916"><meta name="description" content="Fly through deep space, navigate distant beacons, manage propellant and dock with a detailed orbital station in Veyra SFS.">
-<title>Veyra SFS — Deep Space Flight Simulator</title><link rel="stylesheet" href="sfs.css">
+<meta name="theme-color" content="#050916"><meta name="description" content="Veyra Space Program — build, launch and explore in a 2D spaceflight simulator.">
+<title>Veyra SFS — Space Program</title><link rel="stylesheet" href="sfs.css">
 </head>
 <body>
 <main class="simulator" id="simulator">
-  <canvas id="space" aria-label="Full-screen Veyra 2D space flight simulator"></canvas>
-  <header class="topbar"><a href="/" class="brand"><b>V</b> VEYRA <span>SPACE SYSTEMS</span></a><div class="top-status"><i></i> FLIGHT SIMULATION <span>·</span> BUILD 0.2</div><div class="top-actions"><button id="canvas-fullscreen" class="fullscreen-button" type="button">CANVAS FULLSCREEN ⛶</button><a class="exit" href="/">EXIT SIMULATOR ↗</a></div></header>
-  <section class="hud-top" aria-label="Flight telemetry">
+  <canvas id="space" aria-label="Veyra 2D spaceflight simulation canvas"></canvas>
+
+  <!-- SFS-inspired game flow: title menu → world selection → space center → flight. -->
+  <div class="hub-screen" id="hub-screen">
+    <header class="hub-topbar">
+      <a href="/" class="brand"><b>V</b> VEYRA <span>SPACE SYSTEMS</span></a>
+      <div class="hub-top-status"><i></i> SPACE PROGRAM <span>·</span> PRE-RELEASE 0.3</div>
+      <button class="hub-back" id="hub-exit" type="button">EXIT ↗</button>
+    </header>
+
+    <section class="hub-page hub-title-page active" id="page-title">
+      <div class="title-stars"></div>
+      <div class="title-content">
+        <div class="title-kicker">A 2D SPACEFLIGHT SANDBOX</div>
+        <div class="game-logo">VEYRA <span>SPACE PROGRAM</span></div>
+        <p class="title-sub">DESIGN · LAUNCH · EXPLORE</p>
+        <div class="title-menu">
+          <button class="menu-primary" data-hub-page="worlds">▶ &nbsp; PLAY</button>
+          <button data-hub-page="workshop">PARTS & VEHICLE WORKSHOP</button>
+          <button data-hub-page="help">CONTROLS & FLIGHT GUIDE</button>
+        </div>
+        <div class="title-footer"><span>BUILD 0.3.0</span><span>EARTH SYSTEM · SANDBOX</span><span>VEYRA FLIGHT DYNAMICS</span></div>
+      </div>
+    </section>
+
+    <section class="hub-page" id="page-worlds">
+      <div class="hub-page-head">
+        <button class="text-back" data-hub-page="title">← MAIN MENU</button>
+        <div><small>PROGRAM DATA</small><h1>World selection</h1><p>Choose a persistent flight environment.</p></div>
+      </div>
+      <div class="world-list">
+        <article class="world-card selected">
+          <div class="world-thumb earth-thumb"><span>EARTH</span><b>01</b></div>
+          <div class="world-info"><div class="world-overline">ACTIVE WORLD · SANDBOX</div><h2>Origin</h2><p>Earth system · Normal scale · Manual flight</p><div class="world-meta"><span>VESSEL: VF-01</span><span>MISSIONS: 04</span><span>STATUS: READY</span></div></div>
+          <button class="action-button" id="enter-space-center">ENTER WORLD <span>→</span></button>
+        </article>
+        <div class="world-footnote">LOCAL SAVE · WORLD DATA IS STORED IN THIS BROWSER SESSION</div>
+      </div>
+    </section>
+
+    <section class="hub-page" id="page-center">
+      <div class="hub-page-head compact">
+        <button class="text-back" data-hub-page="worlds">← WORLDS</button>
+        <div><small>ORIGIN / EARTH</small><h1>Space center</h1><p>Mission control · Launch complex 01</p></div>
+        <div class="center-status"><span><i></i> SYSTEMS NOMINAL</span><b>CHALLENGES <strong id="challenge-count">0 / 04</strong></b></div>
+      </div>
+      <div class="space-center-scene">
+        <div class="scene-sun"></div>
+        <div class="scene-cloud cloud-a"></div><div class="scene-cloud cloud-b"></div>
+        <div class="scene-mountain"></div>
+        <div class="scene-hangar"><div class="hangar-sign">VEHICLE ASSEMBLY BUILDING</div><div class="hangar-door"></div><div class="hangar-door second"></div><div class="hangar-mark">V</div></div>
+        <div class="scene-tower"><i></i><i></i><i></i></div>
+        <div class="scene-ground"></div>
+        <div class="scene-caption"><b>EARTH · KENNEDY REGION</b><span>LAUNCH COMPLEX 01</span></div>
+      </div>
+      <div class="center-grid">
+        <article class="center-card vehicle-card">
+          <div class="card-overline">CURRENT VEHICLE · PAD READY</div>
+          <div class="vehicle-mini"><div class="mini-rocket"><i></i><b></b><em></em></div><div><h2>VF-01 Wayfarer</h2><p>Training vehicle · Manual control</p><span class="status-ready"><i></i> FLIGHT READY</span></div></div>
+          <div class="vehicle-stats"><div><small>MISSION</small><b id="center-mission">FIRST FLIGHT</b></div><div><small>PROPELLANT</small><b>100%</b></div><div><small>DESTINATION</small><b>LOW EARTH ORBIT</b></div></div>
+          <button class="launch-button" id="hub-launch">GO TO LAUNCH PAD <span>→</span></button>
+        </article>
+        <article class="center-card assignment-card">
+          <div class="card-head"><div><div class="card-overline">FLIGHT PROGRAM</div><h2>Assignments</h2></div><span class="progress-pill">04 MISSIONS</span></div>
+          <div class="assignment-list">
+            <button class="assignment active" data-mission="0"><b>01</b><span><strong>First Flight</strong><small>Earth ascent · Orbital training</small></span><i>SELECTED</i></button>
+            <button class="assignment" data-mission="1"><b>02</b><span><strong>Beacon Circuit</strong><small>Deep-space navigation</small></span><i>SELECT</i></button>
+            <button class="assignment" data-mission="2"><b>03</b><span><strong>Fuel Discipline</strong><small>Long-range flight</small></span><i>SELECT</i></button>
+            <button class="assignment" data-mission="3"><b>04</b><span><strong>Precision Docking</strong><small>Orbital station approach</small></span><i>SELECT</i></button>
+          </div>
+        </article>
+        <article class="center-card workshop-card">
+          <div class="card-overline">ENGINEERING</div><h2>Vehicle workshop</h2><p>Browse the SFS-referenced parts inventory, compare propulsion systems and review technical specifications.</p>
+          <button class="secondary-button" data-hub-page="workshop">OPEN PARTS & DATA <span>→</span></button>
+        </article>
+        <article class="center-card guide-card">
+          <div class="card-overline">FLIGHT OPERATIONS</div><h2>Flight guide</h2><p>Review the controls, ascent sequence and orbital flight instruments before authorizing the mission.</p>
+          <button class="secondary-button" data-hub-page="help">OPEN FLIGHT GUIDE <span>→</span></button>
+        </article>
+      </div>
+    </section>
+
+    <section class="hub-page" id="page-workshop">
+      <div class="hub-page-head compact">
+        <button class="text-back" data-hub-page="center">← SPACE CENTER</button>
+        <div><small>ENGINEERING BAY / REFERENCE INVENTORY</small><h1>Vehicle workshop</h1><p>Parts catalog and technical data reference.</p></div>
+      </div>
+      <div class="catalog-note"><b>DATA NOTE</b><span>Part specifications are community-compiled SFS v1.6 reference values, not official Veyra flight-model values. Some entries have conflicting mass figures; those are marked. The SFS 1.7 beta has additional engines whose complete specifications are not yet published.</span><a href="https://spaceflightsimulator.org/parts/" target="_blank" rel="noopener">VIEW SOURCE ↗</a></div>
+      <div class="catalog-tools">
+        <div class="part-tabs" id="part-tabs">
+          <button class="active" data-part-category="all">ALL PARTS</button>
+          <button data-part-category="engine">ENGINES</button>
+          <button data-part-category="tank">FUEL TANKS</button>
+          <button data-part-category="booster">BOOSTERS</button>
+          <button data-part-category="utility">UTILITY</button>
+          <button data-part-category="structure">STRUCTURE</button>
+        </div>
+        <input id="part-search" type="search" placeholder="Search parts…" aria-label="Search parts">
+      </div>
+      <div class="parts-grid" id="parts-grid"></div>
+      <div class="catalog-footer">REFERENCE ONLY · THESE DATA CARDS DO NOT YET CHANGE THE VF-01 FLIGHT MODEL.</div>
+    </section>
+
+    <section class="hub-page" id="page-help">
+      <div class="hub-page-head compact">
+        <button class="text-back" data-hub-page="center">← SPACE CENTER</button>
+        <div><small>FLIGHT OPERATIONS</small><h1>Flight guide</h1><p>VF-01 · Manual flight profile</p></div>
+      </div>
+      <div class="guide-grid">
+        <article class="guide-card-large"><div class="card-overline">01 / IGNITION & LIFTOFF</div><h2>Leave the launch pad</h2><p>Authorize the flight, then hold W or ↑ to apply thrust. Gravity remains active on the pad; surface contact supports the vehicle until engine thrust overcomes its weight.</p></article>
+        <article class="guide-card-large"><div class="card-overline">02 / ASCENT</div><h2>Build horizontal velocity</h2><p>Use A and D to rotate. Climb vertically at first, then pitch gradually east to build orbital velocity while managing atmospheric drag.</p></article>
+        <article class="guide-card-large"><div class="card-overline">03 / FLIGHT CONTROLS</div><div class="key-list"><span><kbd>A</kbd> <kbd>D</kbd> <b>Rotate</b></span><span><kbd>W</kbd> / <kbd>↑</kbd> <b>Thrust</b></span><span><kbd>S</kbd> / <kbd>↓</kbd> <b>Retrograde brake</b></span><span><kbd>P</kbd> <b>Pause / resume</b></span><span><kbd>F11</kbd> <b>Canvas fullscreen*</b></span></div><small>*Browser support can reserve F11; use the in-game fullscreen control if needed.</small></article>
+        <article class="guide-card-large"><div class="card-overline">04 / ORBITAL GOAL</div><h2>Reach a stable low orbit</h2><p>At apoapsis, use a controlled prograde burn to raise periapsis above the atmosphere. A stable orbit needs both periapsis and apoapsis above Earth's surface.</p></article>
+      </div>
+    </section>
+  </div>
+
+  <header class="topbar flight-ui"><a href="/" class="brand"><b>V</b> VEYRA <span>SPACE SYSTEMS</span></a><div class="top-status"><i></i> FLIGHT SIMULATION <span>·</span> BUILD 0.3</div><div class="top-actions"><button id="canvas-fullscreen" class="fullscreen-button" type="button">CANVAS FULLSCREEN ⛶</button><button id="return-hub" class="fullscreen-button" type="button">SPACE CENTER</button><a class="exit" href="/">EXIT SIMULATOR ↗</a></div></header>
+  <section class="hud-top flight-ui" aria-label="Flight telemetry">
     <div class="telemetry"><small>VESSEL</small><b>VF-01 <em>WAYFARER</em></b></div>
     <div class="telemetry"><small>PROPELLANT</small><b id="fuel">100%</b><div class="meter"><i id="fuel-meter"></i></div></div>
-    <div class="telemetry"><small>VELOCITY</small><b id="speed">0.0 <em>m/s ×10</em></b></div>
+    <div class="telemetry"><small>VELOCITY</small><b id="speed">0 <em>m/s</em></b></div>
     <div class="telemetry"><small>ALTITUDE</small><b id="altitude">—</b></div>
-    <div class="telemetry target-telemetry"><small>NAVIGATION</small><b id="target-progress">TARGET 01 / 01</b><span id="target-name">ORBITAL BEACON</span></div>
+    <div class="telemetry target-telemetry"><small>NAVIGATION</small><b id="target-progress">TARGET 01 / 01</b><span id="target-name">LOW EARTH ORBIT</span></div>
     <button id="pause" class="icon-button" aria-label="Pause simulation">Ⅱ</button>
   </section>
-  <aside class="mission-readout"><small id="mission-tag">MISSION 01 · ORBITAL TRAINING</small><b id="mission-name">FIRST FLIGHT</b><p id="mission-hint">Launch from Earth and establish a stable low orbit.</p><div class="readout-rule"></div><small>FLIGHT DIRECTOR</small><span id="director">Awaiting launch authorization.</span></aside>
-  <aside class="nav-readout"><small>FLIGHT INSTRUMENTS</small><div class="instrument-row"><span>HEADING</span><b id="heading">000°</b></div><div class="instrument-row"><span>THRUST</span><b id="thrust-state">IDLE</b></div><div class="instrument-row"><span>RANGE TO TARGET</span><b id="range">—</b></div><div class="instrument-row"><span>ELAPSED</span><b id="elapsed">00:00</b></div><div class="nav-divider"></div><small>PROXIMITY RADAR</small><canvas id="radar" width="180" height="180" aria-label="Proximity radar"></canvas></aside>
-  <div class="bottom-bar"><div class="control-hint"><kbd>A</kbd><kbd>D</kbd> ROTATE <span>·</span> <kbd>W</kbd> THRUST <span>·</span> <kbd>S</kbd> BRAKE <span>·</span> <kbd>P</kbd> PAUSE</div><div class="flight-state"><i></i><span id="flight-state">SYSTEMS STANDBY</span></div><div class="touch"><button data-key="left">↶</button><button data-key="thrust">▲</button><button data-key="right">↷</button><button data-key="brake">▼</button></div></div>
-  <div class="overlay" id="overlay"><div class="panel"><div class="panel-kicker"><span>VEYRA DEEP SPACE PROGRAM</span><span>VF-01 / FLIGHT DECK</span></div><div class="panel-mark">✦</div><small id="panel-label">MISSION 01 · ORBITAL TRAINING</small><h1 id="panel-title">Earth<br><em>departure.</em></h1><p id="panel-message">Take command of the Wayfarer. Navigate open space, manage your velocity and reach the orbital beacon.</p><div class="mission-picker"><label for="mission-select">FLIGHT ASSIGNMENT</label><select id="mission-select"><option value="0">01 · First Flight — Orbital Training</option><option value="1">02 · Beacon Circuit — Deep Navigation</option><option value="2">03 · Fuel Discipline — Long-Range Flight</option><option value="3">04 · Precision Docking — Station Approach</option></select></div><div class="mission-specs"><div><small>ENVIRONMENT</small><b>DEEP SPACE</b></div><div><small>VESSEL</small><b>VF-01</b></div><div><small>FLIGHT MODE</small><b>MANUAL</b></div></div><button id="start">IGNITE & LAUNCH <span>→</span></button></div></div>
+  <aside class="mission-readout flight-ui"><small id="mission-tag">MISSION 01 · EARTH ASCENT</small><b id="mission-name">FIRST FLIGHT</b><p id="mission-hint">Launch from Earth and establish a stable low orbit.</p><div class="readout-rule"></div><small>FLIGHT DIRECTOR</small><span id="director">Awaiting launch authorization.</span></aside>
+  <aside class="nav-readout flight-ui"><small>FLIGHT INSTRUMENTS</small><div class="instrument-row"><span>HEADING</span><b id="heading">000°</b></div><div class="instrument-row"><span>THRUST</span><b id="thrust-state">IDLE</b></div><div class="instrument-row"><span>RANGE TO TARGET</span><b id="range">—</b></div><div class="instrument-row"><span>ELAPSED</span><b id="elapsed">00:00</b></div><div class="nav-divider"></div><small>PROXIMITY RADAR</small><canvas id="radar" width="180" height="180" aria-label="Proximity radar"></canvas></aside>
+  <div class="bottom-bar flight-ui"><div class="control-hint"><kbd>A</kbd><kbd>D</kbd> ROTATE <span>·</span> <kbd>W</kbd> THRUST <span>·</span> <kbd>S</kbd> BRAKE <span>·</span> <kbd>P</kbd> PAUSE</div><div class="flight-state"><i></i><span id="flight-state">SYSTEMS STANDBY</span></div><div class="touch"><button data-key="left">↶</button><button data-key="thrust">▲</button><button data-key="right">↷</button><button data-key="brake">▼</button></div></div>
+  <div class="overlay" id="overlay"><div class="panel"><div class="panel-kicker"><span>VEYRA SPACE PROGRAM</span><span>VF-01 / FLIGHT DECK</span></div><div class="panel-mark">✦</div><small id="panel-label">MISSION 01 · EARTH ASCENT</small><h1 id="panel-title">Beyond the<br><em>launch window.</em></h1><p id="panel-message">Launch from Earth, build horizontal velocity with a gradual gravity turn, and establish a stable low orbit. Atmospheric drag and gravity both shape your ascent.</p><div class="mission-picker"><label for="mission-select">FLIGHT ASSIGNMENT</label><select id="mission-select"><option value="0">01 · First Flight — Orbital Training</option><option value="1">02 · Beacon Circuit — Deep Navigation</option><option value="2">03 · Fuel Discipline — Long-Range Flight</option><option value="3">04 · Precision Docking — Station Approach</option></select></div><div class="mission-specs"><div><small>ENVIRONMENT</small><b>EARTH / LOW ORBIT</b></div><div><small>VESSEL</small><b>VF-01</b></div><div><small>FLIGHT MODE</small><b>MANUAL</b></div></div><button id="start">AUTHORIZE LAUNCH <span>→</span></button></div></div>
 </main>
+<script src="parts-data.js"></script>
 <script src="sfs.js"></script>
 </body></html>
